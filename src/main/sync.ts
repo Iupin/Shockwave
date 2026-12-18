@@ -12,6 +12,7 @@ import { loadLibrary, resolveTrackPath } from './library'
 import { loadLyricsCache } from './lyrics'
 import { loadPlaylists } from './playlists'
 import { RepositoryLayout, loadSettings } from './repository'
+import { SocketReader, attachReader } from './sync-reader'
 
 const UDP_PORT = 47820
 
@@ -166,47 +167,6 @@ function writeJson(socket: Socket, payload: unknown): Promise<void> {
   })
 }
 
-function readExact(socket: Socket, size: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let got = 0
-    const cleanup = (): void => {
-      socket.off('data', onData)
-      socket.off('error', onError)
-      socket.off('close', onClose)
-    }
-    const onError = (error: Error): void => {
-      cleanup()
-      reject(error)
-    }
-    const onClose = (): void => {
-      cleanup()
-      reject(new Error('Aftershock closed the connection'))
-    }
-    const onData = (chunk: Buffer): void => {
-      chunks.push(chunk)
-      got += chunk.length
-      if (got < size) return
-      cleanup()
-      const all = Buffer.concat(chunks)
-      const extra = all.subarray(size)
-      if (extra.length > 0) socket.unshift(extra)
-      resolve(all.subarray(0, size))
-    }
-    socket.on('data', onData)
-    socket.on('error', onError)
-    socket.on('close', onClose)
-  })
-}
-
-async function readJson(socket: Socket): Promise<Record<string, unknown>> {
-  const length = (await readExact(socket, 4)).readUInt32BE(0)
-  if (length <= 0 || length > 32 * 1024 * 1024) throw new Error('Unexpected reply from Aftershock')
-  const data: unknown = JSON.parse((await readExact(socket, length)).toString('utf8'))
-  if (!data || typeof data !== 'object') throw new Error('Unexpected reply from Aftershock')
-  return data as Record<string, unknown>
-}
-
 function heldFiles(reply: Record<string, unknown>): Map<string, number> | null {
   if (!Array.isArray(reply.files)) return null
   const held = new Map<string, number>()
@@ -323,6 +283,7 @@ function releasePacked(packed: PackedFile[]): void {
 
 async function sendAftershockUpdate(
   socket: Socket,
+  reader: SocketReader,
   device: AftershockDevice,
   update: AftershockPackage,
   report: (status: SyncStatus) => SyncStatus
@@ -345,7 +306,7 @@ async function sendAftershockUpdate(
     sent += count
     if (sent - reported >= 256 * 1024 || sent >= update.size) push()
   })
-  const result = await readJson(socket)
+  const result = await reader.readJson()
   if (result.type === 'error') {
     return report({
       phase: 'error',
@@ -410,6 +371,7 @@ export async function syncToAftershock(
   }
 
     const socket = await openSocket(device)
+    const reader = attachReader(socket)
     const extras: Socket[] = []
     try {
     socket.setTimeout(60000)
@@ -431,7 +393,7 @@ export async function syncToAftershock(
       bytes: update ? update.size : total,
       ...(update ? { update: { version: update.version, build: update.build, bytes: update.size } } : {})
     })
-    const reply = await readJson(socket)
+    const reply = await reader.readJson()
     socket.setTimeout(0)
     if (reply.type === 'decline') {
       socket.end()
@@ -458,7 +420,7 @@ export async function syncToAftershock(
     }
     if (reply.update === true) {
       if (!update) throw new Error('Aftershock asked for an update that is not available')
-      const installed = await sendAftershockUpdate(socket, device, update, report)
+      const installed = await sendAftershockUpdate(socket, reader, device, update, report)
       socket.end()
       return installed
     }

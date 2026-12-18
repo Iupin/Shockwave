@@ -13,6 +13,7 @@ import type {
   Lyrics,
   SyncStatus,
   TrackEdit,
+  YoutubeHit,
   UpdateStatus
 } from '../shared/types'
 
@@ -22,6 +23,7 @@ const api = {
   chooseRepository: (): Promise<AppState> => ipcRenderer.invoke('choose-repository'),
   openRepository: (): Promise<void> => ipcRenderer.invoke('open-repository'),
   search: (query: string): Promise<SearchResults> => ipcRenderer.invoke('search', query),
+  searchYoutube: (query: string): Promise<YoutubeHit[]> => ipcRenderer.invoke('search-youtube', query),
   importFiles: (paths: string[]): Promise<ImportResult> => ipcRenderer.invoke('import-files', paths),
   importUrl: (url: string): Promise<void> => ipcRenderer.invoke('import-url', url),
   createPlaylist: (name: string) => ipcRenderer.invoke('create-playlist', name),

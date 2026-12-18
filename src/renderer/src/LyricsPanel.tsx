@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Lyrics, Track } from '../../shared/types'
 
 function activeLine(lyrics: Lyrics, elapsed: number): number {
@@ -25,6 +25,7 @@ export function LyricsPanel({
   const [lyrics, setLyrics] = useState<Lyrics | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const scrollerRef = useRef<HTMLDivElement>(null)
 
   const load = (force: boolean): void => {
     setLoading(true)
@@ -49,7 +50,15 @@ export function LyricsPanel({
 
   useEffect(() => {
     if (current < 0) return
-    document.getElementById(`lyric-${current}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const scroller = scrollerRef.current
+    const line = document.getElementById(`lyric-${current}`)
+    if (!scroller || !line) return
+    const scrollerBox = scroller.getBoundingClientRect()
+    const lineBox = line.getBoundingClientRect()
+    const delta = lineBox.top - scrollerBox.top - scroller.clientHeight / 2 + lineBox.height / 2
+    const next = scroller.scrollTop + delta
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+    scroller.scrollTo({ top: Math.min(Math.max(0, next), max), behavior: 'smooth' })
   }, [current])
 
   return (
@@ -69,7 +78,7 @@ export function LyricsPanel({
             <span>{track.artist}</span>
           </div>
         </div>
-        <div className="lyrics-scroll">
+        <div className="lyrics-scroll" ref={scrollerRef}>
           <div className="lyrics-column">
             {loading && <p className="lyric-status">Looking for timed lyrics…</p>}
             {error && (

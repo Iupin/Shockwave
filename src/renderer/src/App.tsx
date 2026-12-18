@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import type { AppState, ImportProgress, Playlist, RepeatMode, Track } from '../../shared/types'
+import type { AppState, ImportProgress, Playlist, RepeatMode, Track, YoutubeHit } from '../../shared/types'
 import { AftershockInstall } from './AftershockInstall'
 import { Changelog } from './Changelog'
 import { Icons } from './icons'
@@ -20,7 +20,7 @@ const emptyState: AppState = {
   tracks: [],
   playlists: [],
   settings: { volume: 0.8, repeat: 'off', shuffle: false },
-  appVersion: '1.6.18',
+  appVersion: '1.6.26',
   discordRichPresence: true,
   aftershockInstalled: false,
   aftershockPromptSeen: false
@@ -68,12 +68,17 @@ function tracksForArtist(tracks: Track[], artist: string): Track[] {
 
 export default function App(): JSX.Element {
   const [state, setState] = useState<AppState>(emptyState)
+  const [booting, setBooting] = useState(true)
   const [view, setView] = useState<View>({ kind: 'home' })
   const [history, setHistory] = useState<View[]>([{ kind: 'home' }])
   const [historyIndex, setHistoryIndex] = useState(0)
   const [query, setQuery] = useState('')
   const [searchTracks, setSearchTracks] = useState<Track[]>([])
   const [searchPlaylists, setSearchPlaylists] = useState<Playlist[]>([])
+  const [youtubeHits, setYoutubeHits] = useState<YoutubeHit[]>([])
+  const [youtubeState, setYoutubeState] = useState<'idle' | 'loading' | 'missing'>('idle')
+  const [youtubeAttempt, setYoutubeAttempt] = useState(0)
+  const [downloadingYoutube, setDownloadingYoutube] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [urlOpen, setUrlOpen] = useState(false)
   const [urlValue, setUrlValue] = useState('')
@@ -102,6 +107,11 @@ export default function App(): JSX.Element {
   const settingsRef = useRef(state.settings)
   const seekingRef = useRef(false)
   const playingRef = useRef(false)
+  const queryRef = useRef('')
+  const downloadYoutubeOnResult = useRef(false)
+  const youtubeRequest = useRef(0)
+  const downloadYoutubeRef = useRef<(hit: YoutubeHit) => void>(() => {})
+  queryRef.current = query
 
   const current = queue[queueIndex]
 
@@ -182,7 +192,11 @@ export default function App(): JSX.Element {
   }, [state.tracks])
 
   useEffect(() => {
-    void window.shockwave.getState().then(setState)
+    void window.shockwave
+      .getState()
+      .then(setState)
+      .catch(() => {})
+      .finally(() => setBooting(false))
     const offState = window.shockwave.onState(setState)
     const offProgress = window.shockwave.onImportProgress(setImportProgress)
     return () => {
@@ -191,16 +205,85 @@ export default function App(): JSX.Element {
     }
   }, [])
 
+  const downloadYoutube = (hit: YoutubeHit): void => {
+    if (downloadingYoutube) return
+    setDownloadingYoutube(true)
+    setImportProgress({ stage: 'start', message: `Downloading ${hit.title}…` })
+    void window.shockwave
+      .importUrl(hit.url)
+      .then(() => setImportProgress(null))
+      .catch(() => {})
+      .finally(() => setDownloadingYoutube(false))
+  }
+  downloadYoutubeRef.current = downloadYoutube
+
+  useEffect(() => {
+    downloadYoutubeOnResult.current = false
+  }, [query])
+
   useEffect(() => {
     if (view.kind !== 'search') return
+    let cancelled = false
     const handle = window.setTimeout(() => {
       void window.shockwave.search(query).then((results) => {
+        if (cancelled || queryRef.current !== query) return
         setSearchTracks(results.tracks)
         setSearchPlaylists(results.playlists)
+        if (query.trim() && results.tracks.length === 0) return
+        setYoutubeHits([])
+        setYoutubeState('idle')
       })
     }, 120)
-    return () => window.clearTimeout(handle)
+    return () => {
+      cancelled = true
+      window.clearTimeout(handle)
+    }
   }, [query, view.kind, state.tracks, state.playlists])
+
+  useEffect(() => {
+    if (view.kind !== 'search') return
+    const requested = query.trim()
+    if (requested.length < 2) {
+      setYoutubeHits([])
+      setYoutubeState('idle')
+      return
+    }
+    const requestId = ++youtubeRequest.current
+    setYoutubeHits([])
+    setYoutubeState('loading')
+    const handle = window.setTimeout(() => {
+      void window.shockwave.search(requested).then((results) => {
+        if (youtubeRequest.current !== requestId) return
+        setSearchTracks(results.tracks)
+        setSearchPlaylists(results.playlists)
+        if (results.tracks.length > 0) {
+          setYoutubeHits([])
+          setYoutubeState('idle')
+          return
+        }
+        void window.shockwave
+          .searchYoutube(requested)
+          .then((hits) => {
+            if (youtubeRequest.current !== requestId) return
+            setYoutubeHits(hits)
+            setYoutubeState(hits.length > 0 ? 'idle' : 'missing')
+            if (hits[0] && downloadYoutubeOnResult.current) {
+              downloadYoutubeOnResult.current = false
+              downloadYoutubeRef.current(hits[0])
+            }
+          })
+          .catch(() => {
+            if (youtubeRequest.current !== requestId) return
+            setYoutubeHits([])
+            setYoutubeState('missing')
+          })
+      })
+    }, 280)
+    return () => {
+      window.clearTimeout(handle)
+      if (youtubeRequest.current === requestId) youtubeRequest.current += 1
+    }
+  }, [query, view.kind, youtubeAttempt])
 
   useEffect(() => {
     const audio = new Audio()
@@ -413,6 +496,18 @@ export default function App(): JSX.Element {
     }
   }, [])
 
+  if (booting) {
+    return (
+      <div className="setup">
+        <div className="setup-card">
+          <Icons.Logo />
+          <h1>Shockwave</h1>
+          <p>Opening your library…</p>
+        </div>
+      </div>
+    )
+  }
+
   if (!state.repositoryPath) {
     return (
       <div className="setup">
@@ -549,6 +644,15 @@ export default function App(): JSX.Element {
                   onFocus={() => {
                     if (view.kind !== 'search') goTo({ kind: 'search' })
                   }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' || searchTracks.length > 0) return
+                    if (youtubeHits[0] && youtubeState !== 'loading') {
+                      downloadYoutube(youtubeHits[0])
+                      return
+                    }
+                    downloadYoutubeOnResult.current = true
+                    setYoutubeAttempt((attempt) => attempt + 1)
+                  }}
                 />
               </label>
               <button className="import-btn" onClick={() => setUrlOpen(true)}>
@@ -652,18 +756,29 @@ export default function App(): JSX.Element {
                     </div>
                   </>
                 )}
-                <TrackTable
-                  tracks={searchTracks}
-                  currentId={current?.id}
-                  likedSet={likedSet}
-                  playList={playList}
-                  onLike={(id) => void window.shockwave.toggleLike(id)}
-                  onMenu={openMenu}
-                  onEdit={openEdit}
-                  onDelete={setPendingDelete}
-                  onAlbum={openAlbum}
-                  onArtist={openArtist}
-                />
+                {query.trim() && searchTracks.length === 0 && (
+                  <YoutubeOffer
+                    state={youtubeState}
+                    hits={youtubeHits}
+                    downloading={downloadingYoutube}
+                    progress={importProgress}
+                    onDownload={downloadYoutube}
+                  />
+                )}
+                {searchTracks.length > 0 && (
+                  <TrackTable
+                    tracks={searchTracks}
+                    currentId={current?.id}
+                    likedSet={likedSet}
+                    playList={playList}
+                    onLike={(id) => void window.shockwave.toggleLike(id)}
+                    onMenu={openMenu}
+                    onEdit={openEdit}
+                    onDelete={setPendingDelete}
+                    onAlbum={openAlbum}
+                    onArtist={openArtist}
+                  />
+                )}
               </>
             )}
 
@@ -869,9 +984,15 @@ export default function App(): JSX.Element {
                 const next = order[(order.indexOf(state.settings.repeat) + 1) % order.length]
                 updateSettings({ repeat: next })
               }}
-              title="Repeat"
+              title={
+                state.settings.repeat === 'one'
+                  ? 'Repeat song'
+                  : state.settings.repeat === 'all'
+                    ? 'Repeat playlist'
+                    : 'Repeat'
+              }
             >
-              <Icons.Repeat />
+              {state.settings.repeat === 'one' ? <Icons.RepeatOne /> : <Icons.Repeat />}
             </button>
           </div>
           <div className="seek">
@@ -1204,6 +1325,51 @@ function SettingsModal({
         />
       )}
     </>
+  )
+}
+
+function YoutubeOffer({
+  state,
+  hits,
+  downloading,
+  progress,
+  onDownload
+}: {
+  state: 'idle' | 'loading' | 'missing'
+  hits: YoutubeHit[]
+  downloading: boolean
+  progress: ImportProgress | null
+  onDownload: (hit: YoutubeHit) => void
+}): JSX.Element {
+  if (hits.length === 0 && state === 'missing') {
+    return <p className="empty">YouTube didn't return a match. Press Enter to try again.</p>
+  }
+  if (hits.length === 0) return <p className="empty">Looking on YouTube…</p>
+  return (
+    <div className="youtube-list">
+      <p className="youtube-kicker">Not in your library</p>
+      {downloading && progress && (
+        <p className="youtube-progress">
+          {progress.message}
+          {progress.percent != null ? ` ${Math.round(progress.percent)}%` : ''}
+        </p>
+      )}
+      {hits.map((hit) => (
+        <div className="youtube-hit" key={hit.id}>
+          <img src={`https://i.ytimg.com/vi/${hit.id}/hqdefault.jpg`} alt="" />
+          <div>
+            <strong>{hit.title}</strong>
+            <span>
+              {hit.channel}
+              {hit.duration > 0 ? ` · ${formatTime(hit.duration)}` : ''}
+            </span>
+          </div>
+          <button className="primary" disabled={downloading} onClick={() => onDownload(hit)}>
+            {downloading ? 'Downloading' : 'Download'}
+          </button>
+        </div>
+      ))}
+    </div>
   )
 }
 

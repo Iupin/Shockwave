@@ -81,6 +81,23 @@ export const Icons = {
       <path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z" />
     </Svg>
   ),
+  RepeatOne: () => (
+    <Svg overflow="visible">
+      <path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z" />
+      <circle cx="20.5" cy="3.2" r="4.4" fill="#000" stroke="currentColor" strokeWidth="1.3" />
+      <text
+        x="20.5"
+        y="6.1"
+        textAnchor="middle"
+        fontSize="7.5"
+        fontWeight="700"
+        fontFamily="Arial, sans-serif"
+        fill="currentColor"
+      >
+        1
+      </text>
+    </Svg>
+  ),
   Volume: () => (
     <Svg>
       <path d="M3 9v6h4l5 4V5L7 9zm13 3a4 4 0 0 0-2-3.5v7A4 4 0 0 0 16 12zm2 0a6 6 0 0 0-3-5.2v2.1A4 4 0 0 1 18 12a4 4 0 0 1-3 3.1v2.1A6 6 0 0 0 18 12z" />

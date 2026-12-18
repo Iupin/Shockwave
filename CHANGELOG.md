@@ -1,5 +1,129 @@
 # Changelog
 
+## 1.6.26
+
+Syncing to Aftershock starts after you accept on the phone, instead of waiting forever.
+
+### Fixed
+
+- Shockwave no longer loses the phone's reply when it arrives in one piece, which left the sync stuck on waiting for the phone to accept.
+
+### Installer
+
+- `Shockwave-Setup-1.6.26.exe`
+- `Shockwave-Setup-1.6.26.exe.blockmap`
+- `latest.yml`
+
+## 1.6.25
+
+The repeat-one mark sits in the top-right corner of the button.
+
+### Fixed
+
+- Repeating the current song shows the circled 1 at the top right of the loop button, instead of in the middle.
+
+### Installer
+
+- `Shockwave-Setup-1.6.25.exe`
+- `Shockwave-Setup-1.6.25.exe.blockmap`
+- `latest.yml`
+
+## 1.6.24
+
+Repeat one song and repeat the playlist use different icons.
+
+### Fixed
+
+- Repeating the playlist shows the loop icon.
+- Repeating the current song shows that loop with a circled 1.
+
+### Installer
+
+- `Shockwave-Setup-1.6.24.exe`
+- `Shockwave-Setup-1.6.24.exe.blockmap`
+- `latest.yml`
+
+## 1.6.23
+
+Lyrics are looked up in more than one place when the first source has nothing.
+
+### Changed
+
+- Shockwave tries LRCLIB, then NetEase for timed lyrics, then lyrics.ovh for plain lyrics.
+- A song previously saved as having no lyrics is looked up once more so the new sources get a chance.
+
+### Installer
+
+- `Shockwave-Setup-1.6.23.exe`
+- `Shockwave-Setup-1.6.23.exe.blockmap`
+- `latest.yml`
+
+## 1.6.22
+
+Highlighted lyrics keep their line breaks, and the close arrow stays put at the end of a song.
+
+### Fixed
+
+- Highlighting the current line changes its color only, so the words do not jump onto a new line.
+- The lyrics close arrow stays at the top of the screen instead of scrolling away near the end of a song.
+- Shockwave shows its window on startup even when Windows skips the usual ready signal, and launching it again brings that window forward.
+
+### Installer
+
+- `Shockwave-Setup-1.6.22.exe`
+- `Shockwave-Setup-1.6.22.exe.blockmap`
+- `latest.yml`
+
+## 1.6.21
+
+Search lists the YouTube matches, and a title YouTube's search leaves blank is tried again in a shorter form.
+
+### Changed
+
+- A search with nothing in the library shows each YouTube match, with its own Download button.
+- Enter downloads the first match.
+
+### Fixed
+
+- `intimate fontaines` comes back empty from YouTube's search, so Shockwave retries a shorter form and still finds the song.
+
+### Installer
+
+- `Shockwave-Setup-1.6.21.exe`
+- `Shockwave-Setup-1.6.21.exe.blockmap`
+- `latest.yml`
+
+## 1.6.20
+
+A YouTube lookup stays visible, and pressing Enter runs it again when the first one comes back empty.
+
+### Fixed
+
+- The search no longer says a song is missing before YouTube has answered.
+- A cancelled lookup can no longer wipe a result that already came back.
+- Pressing Enter on the same search runs the YouTube lookup again.
+
+### Installer
+
+- `Shockwave-Setup-1.6.20.exe`
+- `Shockwave-Setup-1.6.20.exe.blockmap`
+- `latest.yml`
+
+## 1.6.19
+
+A search that matches nothing in the library looks up the best YouTube result and can download it.
+
+### Added
+
+- Search offers a YouTube match when the song is not already downloaded.
+- Enter or Download saves that match as M4A.
+
+### Installer
+
+- `Shockwave-Setup-1.6.19.exe`
+- `Shockwave-Setup-1.6.19.exe.blockmap`
+- `latest.yml`
+
 ## 1.6.18
 
 Library sync sends several songs at the same time instead of waiting for each one to finish.

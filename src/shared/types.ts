@@ -133,6 +133,14 @@ export interface SearchResults {
   playlists: Playlist[]
 }
 
+export interface YoutubeHit {
+  id: string
+  url: string
+  title: string
+  channel: string
+  duration: number
+}
+
 export interface ImportResult {
   imported: number
   skipped: number

@@ -1,9 +1,9 @@
 import { app } from 'electron'
-import { spawn } from 'child_process'
+import { spawn, type ChildProcess } from 'child_process'
 import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync } from 'fs'
 import { get } from 'https'
 import { basename, extname, join } from 'path'
-import { AUDIO_EXTENSIONS, ImportProgress, Track } from '../shared/types'
+import { AUDIO_EXTENSIONS, ImportProgress, Track, YoutubeHit } from '../shared/types'
 import { attachCover, ingestFile, scanLibrary, updateTrack } from './library'
 import { ffmpegBinary, ffmpegDir } from './ffmpeg'
 import { downloadArtwork, enrichSong, identityFromVideo, type YtDlpInfo } from './metadata'
@@ -276,6 +276,140 @@ export async function importFromUrl(
       ? `Saved ${identity.title} — ${identity.artist}`
       : 'Saved to your repository'
   })
+}
+
+let youtubeSearch: ChildProcess | null = null
+let youtubeToken = 0
+let youtubeCache: { query: string; hits: YoutubeHit[] } | null = null
+
+function youtubeAttempts(term: string): string[] {
+  const words = term.split(/\s+/).filter((word) => word.length > 0)
+  const attempts = [term]
+  if (words.length > 1) {
+    const head = words.slice(0, -1).join(' ')
+    const last = words[words.length - 1]
+    for (const size of [5, 4, 3]) {
+      if (last.length > size) attempts.push(`${head} ${last.slice(0, size)}`)
+    }
+    const reversed = [...words].reverse().join(' ')
+    if (reversed !== term) attempts.push(reversed)
+  }
+  return [...new Set(attempts)]
+}
+
+function readYoutubeHits(stdout: string, scoreQuery: string): YoutubeHit[] {
+  const hits: YoutubeHit[] = []
+  for (const line of stdout.split(/\r?\n/)) {
+    if (!line.trim()) continue
+    try {
+      const item = JSON.parse(line) as {
+        id?: unknown
+        title?: unknown
+        duration?: unknown
+        channel?: unknown
+        uploader?: unknown
+        url?: unknown
+        webpage_url?: unknown
+      }
+      if (typeof item.id !== 'string' || typeof item.title !== 'string') continue
+      const url =
+        typeof item.webpage_url === 'string'
+          ? item.webpage_url
+          : typeof item.url === 'string' && item.url.startsWith('http')
+            ? item.url
+            : `https://www.youtube.com/watch?v=${item.id}`
+      hits.push({
+        id: item.id,
+        url,
+        title: item.title,
+        channel:
+          typeof item.channel === 'string'
+            ? item.channel
+            : typeof item.uploader === 'string'
+              ? item.uploader
+              : 'YouTube',
+        duration: typeof item.duration === 'number' && Number.isFinite(item.duration) ? item.duration : 0
+      })
+    } catch {
+      // Ignore lines that are not video records.
+    }
+  }
+  const rank = (hit: YoutubeHit): number => youtubeScore(scoreQuery, hit.title, hit.channel, hit.duration)
+  hits.sort((a, b) => rank(b) - rank(a))
+  const seen = new Set<string>()
+  return hits.filter((hit) => {
+    if (seen.has(hit.id)) return false
+    seen.add(hit.id)
+    return true
+  })
+}
+
+function runYoutubeSearch(binary: string, term: string, scoreQuery: string, token: number): Promise<YoutubeHit[]> {
+  return new Promise((resolve) => {
+    if (token !== youtubeToken) {
+      resolve([])
+      return
+    }
+    const child = spawn(
+      binary,
+      ['--flat-playlist', '--dump-json', '--no-warnings', '--no-playlist', `ytsearch8:${term}`],
+      { windowsHide: true }
+    )
+    youtubeSearch = child
+    let stdout = ''
+    const timer = setTimeout(() => child.kill(), 20000)
+    const finish = (hits: YoutubeHit[]): void => {
+      clearTimeout(timer)
+      if (youtubeSearch === child) youtubeSearch = null
+      resolve(token === youtubeToken ? hits : [])
+    }
+    child.stdout.on('data', (chunk) => {
+      stdout += String(chunk)
+    })
+    child.on('error', () => finish([]))
+    child.on('close', () => finish(readYoutubeHits(stdout, scoreQuery)))
+  })
+}
+
+function youtubeScore(query: string, title: string, channel: string, duration: number): number {
+  const name = title.toLowerCase()
+  const uploader = channel.toLowerCase()
+  let score = 0
+  if (uploader.endsWith('- topic')) score += 60
+  if (name.includes('official audio')) score += 35
+  if (name.includes('audio')) score += 12
+  if (name.includes('official video') || name.includes('music video')) score -= 8
+  if (name.includes('live')) score -= 18
+  if (name.includes('cover') || name.includes('karaoke') || name.includes('instrumental') || name.includes('remix')) score -= 24
+  if (duration >= 75 && duration <= 60 * 8) score += 24
+  if (duration > 0 && duration < 45) score -= 40
+  if (duration > 60 * 12) score -= 30
+  for (const word of query.toLowerCase().split(/\s+/)) {
+    if (word.length > 1 && name.includes(word)) score += 6
+  }
+  return score
+}
+
+export async function searchYoutube(query: string): Promise<YoutubeHit[]> {
+  const term = query.trim()
+  if (term.length < 2) return []
+  if (youtubeCache?.query === term) return youtubeCache.hits
+  const token = ++youtubeToken
+  if (youtubeSearch) {
+    youtubeSearch.kill()
+    youtubeSearch = null
+  }
+  const binary = await ensureYtDlp(() => {})
+  for (const attempt of youtubeAttempts(term)) {
+    if (token !== youtubeToken) return []
+    const hits = await runYoutubeSearch(binary, attempt, term, token)
+    if (token !== youtubeToken) return []
+    if (hits.length > 0) {
+      youtubeCache = { query: term, hits }
+      return hits
+    }
+  }
+  return []
 }
 
 export function isAudioPath(filePath: string): boolean {

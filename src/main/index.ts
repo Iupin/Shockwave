@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } from 'electron'
 import { existsSync, readdirSync } from 'fs'
 import { join } from 'path'
 import {
@@ -13,7 +13,7 @@ import {
 import { dismissChangelog, pendingChangelog, rememberCurrentVersion } from './changelog'
 import { readUserConfig, writeUserConfig } from './config'
 import { setDiscordEnabled, setPresence, startDiscord, stopDiscord } from './discord'
-import { importFromUrl, importLocalFiles } from './importer'
+import { importFromUrl, importLocalFiles, searchYoutube } from './importer'
 import { deleteTrack, editTrack, findTrack, loadLibrary, resolveTrackPath, scanLibrary } from './library'
 import { lyricsFor } from './lyrics'
 import {
@@ -80,7 +80,16 @@ async function buildState(): Promise<AppState> {
     }
   }
   layout = ensureRepository(config.repositoryPath)
-  const tracks = await scanLibrary(layout)
+  let tracks: Awaited<ReturnType<typeof scanLibrary>>
+  try {
+    tracks = await scanLibrary(layout)
+  } catch {
+    try {
+      tracks = loadLibrary(layout)
+    } catch {
+      tracks = []
+    }
+  }
   return {
     repositoryPath: layout.root,
     tracks,
@@ -101,8 +110,41 @@ async function refreshRenderer(): Promise<void> {
   send('state', await buildState())
 }
 
+function placeOnScreen(win: BrowserWindow): void {
+  const bounds = win.getBounds()
+  const visible = screen.getAllDisplays().some((display) => {
+    const area = display.workArea
+    const width = Math.min(bounds.x + bounds.width, area.x + area.width) - Math.max(bounds.x, area.x)
+    const height = Math.min(bounds.y + bounds.height, area.y + area.height) - Math.max(bounds.y, area.y)
+    return width > 80 && height > 80
+  })
+  if (visible) return
+  const area = screen.getPrimaryDisplay().workArea
+  const width = Math.min(bounds.width, area.width)
+  const height = Math.min(bounds.height, area.height)
+  win.setBounds({
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + Math.round((area.height - height) / 2),
+    width,
+    height
+  })
+}
+
+function reveal(win: BrowserWindow): void {
+  if (win.isDestroyed()) return
+  placeOnScreen(win)
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
 function createWindow(): void {
-  mainWindow = new BrowserWindow({
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    reveal(mainWindow)
+    return
+  }
+
+  const win = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 980,
@@ -124,18 +166,35 @@ function createWindow(): void {
       contextIsolation: true
     }
   })
+  mainWindow = win
 
-  mainWindow.on('ready-to-show', () => mainWindow?.show())
-  mainWindow.webContents.setWindowOpenHandler((details) => {
+  // ready-to-show is not reliable on Windows with a hidden title bar. Show on
+  // the first of these, and again if a later launch finds the window off-screen.
+  let revealed = false
+  const showOnce = (): void => {
+    if (revealed) return
+    revealed = true
+    reveal(win)
+  }
+  win.once('ready-to-show', showOnce)
+  win.webContents.once('did-finish-load', showOnce)
+  win.webContents.once('did-fail-load', showOnce)
+  const failSafe = setTimeout(showOnce, 2500)
+  win.once('show', () => clearTimeout(failSafe))
+  win.on('closed', () => {
+    clearTimeout(failSafe)
+    if (mainWindow === win) mainWindow = null
+  })
+
+  win.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
-  if (process.env.ELECTRON_RENDERER_URL) {
-    mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
-  } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
-  }
+  const page = process.env.ELECTRON_RENDERER_URL
+    ? win.loadURL(process.env.ELECTRON_RENDERER_URL)
+    : win.loadFile(join(__dirname, '../renderer/index.html'))
+  void page.catch(showOnce)
 }
 
 function registerProtocol(): void {
@@ -165,13 +224,23 @@ function registerProtocol(): void {
   })
 }
 
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) reveal(mainWindow)
+  })
+}
+
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({
       responseHeaders: {
         ...details.responseHeaders,
         'Content-Security-Policy': [
-          "default-src 'self' shockwave:; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; media-src 'self' shockwave: blob:; img-src 'self' shockwave: data: blob:; connect-src 'self' shockwave:"
+          "default-src 'self' shockwave:; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; media-src 'self' shockwave: blob:; img-src 'self' shockwave: data: blob: https://i.ytimg.com; connect-src 'self' shockwave:"
         ]
       }
     })
@@ -180,10 +249,13 @@ app.whenReady().then(async () => {
   registerProtocol()
   rememberCurrentVersion()
   configureUpdater((status) => send('update-status', status))
-  const config = readUserConfig()
-  if (config.repositoryPath && existsSync(config.repositoryPath)) {
-    layout = ensureRepository(config.repositoryPath)
-    await scanLibrary(layout)
+  try {
+    const config = readUserConfig()
+    if (config.repositoryPath && existsSync(config.repositoryPath)) {
+      layout = ensureRepository(config.repositoryPath)
+    }
+  } catch {
+    layout = null
   }
   createWindow()
   void startDiscord()
@@ -191,6 +263,7 @@ app.whenReady().then(async () => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    else if (mainWindow) reveal(mainWindow)
   })
 })
 
@@ -247,6 +320,8 @@ ipcMain.handle('import-files', async (_event, paths: string[]) => {
   await refreshRenderer()
   return result
 })
+
+ipcMain.handle('search-youtube', (_event, query: string) => searchYoutube(query))
 
 ipcMain.handle('import-url', async (_event, url: string) => {
   const current = requireLayout()

@@ -46,25 +46,44 @@ export function saveLibrary(layout: RepositoryLayout, tracks: Track[]): void {
 }
 
 export async function scanLibrary(layout: RepositoryLayout): Promise<Track[]> {
-  const existing = loadLibrary(layout)
+  let existing: Track[] = []
+  try {
+    existing = loadLibrary(layout)
+  } catch {
+    existing = []
+  }
   const byRel = new Map(existing.map((track) => [track.relPath.replaceAll('\\', '/'), track]))
-  const files = walkAudio(layout.music)
+  let files: string[] = []
+  try {
+    files = walkAudio(layout.music)
+  } catch {
+    return existing
+  }
   const next: Track[] = []
 
   for (const file of files) {
-    const relPath = relative(layout.music, file).replaceAll('\\', '/')
-    const stats = statSync(file)
-    const previous = byRel.get(relPath)
-    if (previous && previous.size === stats.size && previous.mtimeMs === stats.mtimeMs) {
-      next.push(previous)
-      continue
+    let relPath = ''
+    try {
+      relPath = relative(layout.music, file).replaceAll('\\', '/')
+      const stats = statSync(file)
+      const previous = byRel.get(relPath)
+      if (previous && previous.size === stats.size && previous.mtimeMs === stats.mtimeMs) {
+        next.push(previous)
+        continue
+      }
+      next.push(await readTrack(layout, file, relPath, previous?.id, previous?.coverId))
+    } catch {
+      const previous = relPath ? byRel.get(relPath) : undefined
+      if (previous) next.push(previous)
     }
-    const refreshed = await readTrack(layout, file, relPath, previous?.id, previous?.coverId)
-    next.push(refreshed)
   }
 
-  saveLibrary(layout, next)
-  pruneLyrics(layout, new Set(next.map((track) => track.id)))
+  try {
+    saveLibrary(layout, next)
+    pruneLyrics(layout, new Set(next.map((track) => track.id)))
+  } catch {
+    return next.length > 0 ? next : existing
+  }
   return next
 }
 
@@ -267,7 +286,19 @@ async function readTrack(
   let coverId = existingCoverId
 
   try {
-    const metadata = await parseFile(file, { duration: true })
+    const metadata = await new Promise<Awaited<ReturnType<typeof parseFile>>>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('metadata timed out')), 8000)
+      parseFile(file, { duration: true }).then(
+        (value) => {
+          clearTimeout(timer)
+          resolve(value)
+        },
+        (error) => {
+          clearTimeout(timer)
+          reject(error)
+        }
+      )
+    })
     const common = metadata.common
     if (common.title?.trim()) title = common.title.trim()
     if (common.artist?.trim()) artist = common.artist.trim()
