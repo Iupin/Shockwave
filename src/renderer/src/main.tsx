@@ -1,7 +1,11 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
-import './styles.css'
+import './styles/theme.css'
+import './styles/base.css'
+import './styles/chrome.css'
+import './styles/views.css'
+import './styles/modals.css'
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

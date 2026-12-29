@@ -1,0 +1,295 @@
+.danger-item {
+  color: var(--danger-text);
+  border-top: 1px solid var(--grey-3e);
+  margin-top: 4px;
+}
+
+.wizard {
+  width: min(520px, calc(100% - 32px));
+}
+
+.wizard-kicker {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.wizard-count {
+  color: var(--subtle);
+  font-size: 12px;
+  margin-top: -8px;
+}
+
+.wizard-steps {
+  color: var(--muted);
+  margin: 0 0 16px;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+
+.wizard-steps li + li {
+  margin-top: 6px;
+}
+
+.wizard-error {
+  color: var(--danger-text);
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--black-72);
+  border: 3px dashed var(--green);
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.modal-back {
+  position: fixed;
+  inset: 0;
+  background: var(--black-70);
+  z-index: 30;
+  display: grid;
+  place-items: center;
+}
+
+.modal {
+  width: min(480px, calc(100% - 32px));
+  background: var(--elevated);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.modal h2 {
+  margin-bottom: 8px;
+}
+
+.modal p {
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.modal input {
+  width: 100%;
+  background: var(--grey-3e);
+  border: 0;
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 16px;
+  outline: none;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.field input {
+  margin-bottom: 0;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 0 20px;
+}
+
+.setting-row strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.toggle {
+  width: 42px;
+  height: 24px;
+  border-radius: 99px;
+  background: var(--toggle-off);
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.toggle.on {
+  background: var(--green);
+}
+
+.toggle-knob {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--white);
+  transform: translateX(0);
+  transition: transform 0.15s ease;
+}
+
+.toggle.on .toggle-knob {
+  transform: translateX(18px);
+}
+
+.sync-bar {
+  height: 4px;
+  margin: 16px 0;
+  border-radius: 99px;
+  background: var(--elevated);
+  overflow: hidden;
+}
+
+.sync-bar span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.progress {
+  color: var(--green);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.menu {
+  position: fixed;
+  background: var(--elevated);
+  border-radius: 4px;
+  padding: 4px;
+  min-width: 180px;
+  box-shadow: 0 8px 24px var(--black-50);
+  z-index: 20;
+}
+
+.menu button {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 4px;
+}
+
+.menu button:hover {
+  background: var(--grey-3e);
+}
+
+.update-modal {
+  text-align: center;
+}
+
+.update-hero {
+  display: grid;
+  place-items: center;
+  padding: 12px 0 20px;
+}
+
+.update-track {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--grey-3e);
+  overflow: hidden;
+}
+
+.update-track-fill {
+  height: 100%;
+  background: var(--green);
+  transition: width 0.3s ease;
+}
+
+.update-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0 18px;
+}
+
+.changelog-back {
+  z-index: 40;
+}
+
+.changelog-modal {
+  width: min(560px, calc(100% - 32px));
+  max-height: min(72vh, 720px);
+  display: flex;
+  flex-direction: column;
+}
+
+.changelog-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.changelog-kicker {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.changelog-head h2 {
+  margin: 0;
+}
+
+.changelog-scroll {
+  overflow: auto;
+  padding-right: 4px;
+  margin-bottom: 16px;
+}
+
+.changelog-release {
+  margin-bottom: 20px;
+}
+
+.changelog-release h3 {
+  margin-bottom: 8px;
+}
+
+.changelog-body p,
+.changelog-body li,
+.changelog-body h4 {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+
+.changelog-body li {
+  margin-left: 18px;
+}
+
+.changelog-body a {
+  color: var(--green);
+}
+
+.changelog-gap {
+  height: 8px;
+}

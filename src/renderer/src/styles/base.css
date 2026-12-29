@@ -1,0 +1,157 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Figtree, 'Segoe UI', sans-serif;
+  overflow: hidden;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar);
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-hover);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.cover-sm {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  background: var(--elevated);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.cover-sm img,
+.cover-lg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.import-btn,
+.primary,
+.ghost {
+  -webkit-app-region: no-drag;
+  border-radius: 500px;
+  font-weight: 700;
+}
+
+.import-btn,
+.primary {
+  background: var(--green);
+  color: var(--black);
+  padding: 10px 16px;
+}
+
+.import-btn:hover,
+.primary:hover {
+  background: var(--green-press);
+  transform: scale(1.03);
+}
+
+.ghost {
+  padding: 10px 16px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--outline);
+}
+
+.ghost:hover {
+  border-color: var(--white);
+  transform: scale(1.03);
+}
+
+.ghost:disabled {
+  opacity: 0.4;
+  color: var(--subtle);
+  border-color: var(--grey-3e);
+  cursor: default;
+}
+
+.ghost:disabled:hover {
+  border-color: var(--grey-3e);
+  transform: none;
+}
+
+.album-link {
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  padding: 0;
+}
+
+.album-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.heart {
+  color: var(--muted);
+}
+
+.heart.liked {
+  color: var(--heart);
+}
+
+.danger {
+  border-radius: 500px;
+  font-weight: 700;
+  background: var(--danger);
+  color: var(--white);
+  padding: 10px 16px;
+}
+
+.danger:hover {
+  filter: brightness(1.08);
+}

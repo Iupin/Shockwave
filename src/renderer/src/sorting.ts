@@ -1,4 +1,5 @@
 import type { Track } from '../../shared/types'
+import { isUnknownAlbum, isUnknownArtist } from './lib/format'
 
 export type SortDir = 'asc' | 'desc'
 export type TrackSortKey = 'manual' | 'title' | 'artist' | 'album' | 'addedAt' | 'duration' | 'year'
@@ -39,16 +40,6 @@ const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: tr
 
 function fold(value: string): string {
   return value.trim().toLowerCase()
-}
-
-function isUnknownAlbum(album: string): boolean {
-  const value = fold(album)
-  return !value || value === 'unknown album'
-}
-
-function isUnknownArtist(artist: string): boolean {
-  const value = fold(artist)
-  return !value || value === 'unknown artist'
 }
 
 function albumValue(album: string): SortValue {
