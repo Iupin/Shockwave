@@ -1,6 +1,7 @@
 import type { Playlist, Track } from '../../../shared/types'
 import { TrackTable, type TrackActions } from '../components/TrackTable'
 import { Icons } from '../icons'
+import { songCount } from '../lib/format'
 import type { View } from './view'
 
 export function PlaylistView({
@@ -26,7 +27,7 @@ export function PlaylistView({
         <div className="hero-text">
           <div className="label">Playlist</div>
           <h1>{playlist.name}</h1>
-          <p className="row-sub">{playlist.trackIds.length} songs</p>
+          <p className="row-sub">{songCount(playlist.trackIds.length)}</p>
           {playlist.system !== 'liked' && (
             <button
               className="ghost"

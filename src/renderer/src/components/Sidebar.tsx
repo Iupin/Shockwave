@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Playlist } from '../../../shared/types'
 import { Icons } from '../icons'
+import { songCount } from '../lib/format'
 import { sectionOf, type Section, type View } from '../views/view'
 import { Modal } from './Modal'
 
@@ -33,6 +34,7 @@ export function Sidebar({
         <button
           key={kind}
           className={`nav-btn ${section === kind ? 'active' : ''}`}
+          aria-current={section === kind ? 'page' : undefined}
           onClick={() => goTo({ kind })}
         >
           <Icon /> {label}
@@ -45,21 +47,25 @@ export function Sidebar({
         </button>
       </div>
       <div className="playlist-list">
-        {playlists.map((playlist) => (
-          <button
-            key={playlist.id}
-            className={`playlist-btn ${view.kind === 'playlist' && view.id === playlist.id ? 'active' : ''}`}
-            onClick={() => goTo({ kind: 'playlist', id: playlist.id })}
-          >
-            <div className="cover-sm">
-              {playlist.system === 'liked' ? <Icons.Heart filled /> : <Icons.Playlist />}
-            </div>
-            <div className="meta">
-              <span>{playlist.name}</span>
-              <small>Playlist · {playlist.trackIds.length} songs</small>
-            </div>
-          </button>
-        ))}
+        {playlists.map((playlist) => {
+          const active = view.kind === 'playlist' && view.id === playlist.id
+          return (
+            <button
+              key={playlist.id}
+              className={`playlist-btn ${active ? 'active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => goTo({ kind: 'playlist', id: playlist.id })}
+            >
+              <div className="cover-sm">
+                {playlist.system === 'liked' ? <Icons.Heart filled /> : <Icons.Playlist />}
+              </div>
+              <div className="meta">
+                <span>{playlist.name}</span>
+                <small>Playlist · {songCount(playlist.trackIds.length)}</small>
+              </div>
+            </button>
+          )
+        })}
       </div>
     </aside>
   )

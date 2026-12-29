@@ -1,7 +1,7 @@
 import type { Track } from '../../../shared/types'
 import { TrackTable, type TrackActions } from '../components/TrackTable'
 import { Icons } from '../icons'
-import { coverUrl, tracksForArtist } from '../lib/format'
+import { coverUrl, songCount, tracksForArtist } from '../lib/format'
 
 export function ArtistView({
   artist,
@@ -18,14 +18,12 @@ export function ArtistView({
     <>
       <div className="playlist-hero">
         <div className="cover-lg">
-          {coverUrl(artistCover) ? <img src={coverUrl(artistCover)} alt="" /> : <Icons.Note />}
+          {coverUrl(artistCover) ? <img src={coverUrl(artistCover)} alt="" /> : <Icons.Artist />}
         </div>
         <div className="hero-text">
           <div className="label">Artist</div>
           <h1>{artist}</h1>
-          <p className="row-sub">
-            {artistTracks.length} {artistTracks.length === 1 ? 'song' : 'songs'}
-          </p>
+          <p className="row-sub">{songCount(artistTracks.length)}</p>
           {artistTracks.length > 0 && (
             <button
               className="primary"

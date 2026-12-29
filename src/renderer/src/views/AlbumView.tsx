@@ -1,7 +1,7 @@
 import type { Track } from '../../../shared/types'
 import { TrackTable, type TrackActions } from '../components/TrackTable'
 import { Icons } from '../icons'
-import { coverUrl, tracksForAlbum } from '../lib/format'
+import { coverUrl, songCount, tracksForAlbum } from '../lib/format'
 import type { View } from './view'
 
 export function AlbumView({
@@ -23,7 +23,7 @@ export function AlbumView({
     <>
       <div className="playlist-hero">
         <div className="cover-lg">
-          {coverUrl(albumCover) ? <img src={coverUrl(albumCover)} alt="" /> : <Icons.Note />}
+          {coverUrl(albumCover) ? <img src={coverUrl(albumCover)} alt="" /> : <Icons.Album />}
         </div>
         <div className="hero-text">
           <div className="label">Album</div>
@@ -33,7 +33,7 @@ export function AlbumView({
               {artist}
             </button>
             {' · '}
-            {albumTracks.length} {albumTracks.length === 1 ? 'song' : 'songs'}
+            {songCount(albumTracks.length)}
           </p>
           {albumTracks.length > 0 && (
             <button

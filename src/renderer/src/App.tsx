@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { AppState, ImportProgress, Track } from '../../shared/types'
 import { Changelog } from './Changelog'
 import { ConfirmDelete } from './components/ConfirmDelete'
@@ -43,6 +43,8 @@ export default function App(): JSX.Element {
   const [view, setView] = useState<View>({ kind: 'home' })
   const [history, setHistory] = useState<View[]>([{ kind: 'home' }])
   const [historyIndex, setHistoryIndex] = useState(0)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const scrollOffsets = useRef(new Map<number, number>())
   const [dragging, setDragging] = useState(false)
   const [urlOpen, setUrlOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -81,8 +83,18 @@ export default function App(): JSX.Element {
   const liked = state.playlists.find((p) => p.id === 'liked')
   const likedSet = useMemo(() => new Set(liked?.trackIds ?? []), [liked])
 
+  const rememberScroll = useCallback((): void => {
+    scrollOffsets.current.set(historyIndex, contentRef.current?.scrollTop ?? 0)
+  }, [historyIndex])
+
+  useLayoutEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = scrollOffsets.current.get(historyIndex) ?? 0
+  }, [historyIndex])
+
   const goTo = useCallback(
     (next: View) => {
+      rememberScroll()
+      scrollOffsets.current.delete(historyIndex + 1)
       setHistory((prev) => {
         const trimmed = prev.slice(0, historyIndex + 1)
         return [...trimmed, next]
@@ -90,11 +102,12 @@ export default function App(): JSX.Element {
       setHistoryIndex((index) => index + 1)
       setView(next)
     },
-    [historyIndex]
+    [historyIndex, rememberScroll]
   )
 
   const back = (): void => {
     if (historyIndex === 0) return
+    rememberScroll()
     const index = historyIndex - 1
     setHistoryIndex(index)
     setView(history[index])
@@ -102,6 +115,7 @@ export default function App(): JSX.Element {
 
   const forward = (): void => {
     if (historyIndex >= history.length - 1) return
+    rememberScroll()
     const index = historyIndex + 1
     setHistoryIndex(index)
     setView(history[index])
@@ -277,7 +291,7 @@ export default function App(): JSX.Element {
         <Sidebar view={view} playlists={state.playlists} goTo={goTo} onCreate={() => setCreateOpen(true)} />
 
         <section className="main glass">
-          <div key={historyIndex} className="content">
+          <div key={historyIndex} ref={contentRef} className="content">
             {view.kind === 'home' && (
               <HomeView tracks={state.tracks} playlists={state.playlists} goTo={goTo} actions={actions} />
             )}
