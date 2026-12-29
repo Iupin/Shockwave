@@ -48,6 +48,10 @@ export function normaliseEq(value: unknown): EqState {
   return { enabled, gains: gains.map(clampGain) }
 }
 
+export function altersSound({ enabled, gains }: EqState): boolean {
+  return enabled && gains.some((gain) => gain !== 0)
+}
+
 export function presetIdFor(gains: number[]): string {
   const match = EQ_PRESETS.find(
     (preset) => preset.gains.length === gains.length && preset.gains.every((gain, band) => gain === gains[band])

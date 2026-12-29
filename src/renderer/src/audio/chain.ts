@@ -1,4 +1,4 @@
-import { EQ_FREQUENCIES, type EqState } from './eq'
+import { altersSound, EQ_FREQUENCIES, type EqState } from './eq'
 import limiterUrl from './limiter.worklet.ts?worker&url'
 
 export interface AudioChain {
@@ -12,7 +12,7 @@ export interface AudioChain {
 }
 
 const RAMP_SECONDS = 0.03
-// The filters keep ringing for a moment after a boost has been ramped away.
+// The filters keep ringing for a moment after a band has been ramped away.
 const BYPASS_DELAY_SECONDS = 0.25
 const PEAKING_Q = 1.41
 
@@ -63,7 +63,7 @@ function buildChain(
   let disposed = false
   let available = false
   let gainBoosts = false
-  let eqBoosts = false
+  let eqAlters = false
   let limiting = false
 
   const setAvailable = (next: boolean): void => {
@@ -118,9 +118,10 @@ function buildChain(
     param.linearRampToValueAtTime(value, now + RAMP_SECONDS)
   }
 
-  // Called before a boost is ramped in, and releases the limiter only after one is ramped out.
+  // Cuts count too: their phase shift can raise peaks. Called before a change is ramped in, and
+  // releases the limiter only after it is ramped out.
   const updateLimiting = (): void => {
-    const next = gainBoosts || eqBoosts
+    const next = gainBoosts || eqAlters
     if (next === limiting) return
     limiting = next
     const active = limiter?.parameters.get('active')
@@ -156,10 +157,10 @@ function buildChain(
       updateLimiting()
       ramp(trackGain.gain, linear)
     },
-    setEq: ({ enabled, gains }) => {
-      eqBoosts = enabled && gains.some((gain) => gain > 0)
+    setEq: (state) => {
+      eqAlters = altersSound(state)
       updateLimiting()
-      bands.forEach((filter, band) => ramp(filter.gain, enabled ? gains[band] : 0))
+      bands.forEach((filter, band) => ramp(filter.gain, state.enabled ? state.gains[band] : 0))
     },
     frequencyResponse: (frequencies) => {
       const hertz = new Float32Array(frequencies)

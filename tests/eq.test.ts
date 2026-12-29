@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  altersSound,
   clampGain,
   EQ_FREQUENCIES,
   EQ_PRESETS,
@@ -117,4 +118,12 @@ test('normalisation preference round-trips and defaults to on', () => {
 test('saving to a full storage does not throw', () => {
   assert.doesNotThrow(() => saveEq(brokenStorage, FLAT))
   assert.doesNotThrow(() => saveNormalise(brokenStorage, false))
+})
+
+test('altersSound is true for any enabled band that is not zero', () => {
+  const single = (gain: number): number[] => [gain, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  assert.equal(altersSound({ enabled: true, gains: single(-12) }), true)
+  assert.equal(altersSound({ enabled: true, gains: single(0.5) }), true)
+  assert.equal(altersSound({ enabled: true, gains: single(0) }), false)
+  assert.equal(altersSound({ enabled: false, gains: single(12) }), false)
 })
