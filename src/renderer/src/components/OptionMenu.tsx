@@ -23,6 +23,7 @@ export function OptionMenu<V extends string | null>({
   value,
   name,
   activeMark,
+  disabled = false,
   children,
   onPick
 }: {
@@ -30,6 +31,7 @@ export function OptionMenu<V extends string | null>({
   value: V
   name: string
   activeMark?: ReactNode
+  disabled?: boolean
   children: ReactNode
   onPick: (value: V) => void
 }): JSX.Element {
@@ -100,6 +102,7 @@ export function OptionMenu<V extends string | null>({
       <button
         ref={buttonRef}
         className="ghost option-btn"
+        disabled={disabled}
         title={name}
         aria-label={name}
         aria-haspopup="menu"

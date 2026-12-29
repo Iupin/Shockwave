@@ -13,6 +13,8 @@ export interface EqPreset {
 
 export const EQ_FREQUENCIES: readonly number[] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
 export const EQ_RANGE_DB = 12
+export const EQ_PEAKING_Q = 1.41
+export const EQ_PLOT_PADDING = 14
 
 export const EQ_PRESETS: readonly EqPreset[] = [
   { id: 'flat', label: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
@@ -28,6 +30,8 @@ export const FLAT: EqState = flatState()
 
 const EQ_KEY = 'shockwave.eq'
 const NORMALISE_KEY = 'shockwave.normalise'
+const LOWEST_HZ = 20
+const HIGHEST_HZ = 20000
 
 function flatState(): EqState {
   return { enabled: true, gains: EQ_FREQUENCIES.map(() => 0) }
@@ -90,4 +94,64 @@ export function loadNormalise(storage: StorageLike): boolean {
 
 export function saveNormalise(storage: StorageLike, on: boolean): void {
   write(storage, NORMALISE_KEY, String(on))
+}
+
+export function bandType(band: number): 'lowshelf' | 'peaking' | 'highshelf' {
+  if (band === 0) return 'lowshelf'
+  return band === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking'
+}
+
+// The Web Audio biquad formulas, as [b0, b1, b2, a0, a1, a2].
+function coefficients(band: number, gain: number, sampleRate: number): number[] {
+  const amplitude = 10 ** (gain / 40)
+  const omega = (2 * Math.PI * EQ_FREQUENCIES[band]) / sampleRate
+  const cos = Math.cos(omega)
+  const type = bandType(band)
+  if (type === 'peaking') {
+    const alpha = Math.sin(omega) / (2 * EQ_PEAKING_Q)
+    return [1 + alpha * amplitude, -2 * cos, 1 - alpha * amplitude, 1 + alpha / amplitude, -2 * cos, 1 - alpha / amplitude]
+  }
+  // A high shelf is a low shelf mirrored in frequency. Shelves ignore Q and have a slope of 1.
+  const mirror = type === 'lowshelf' ? 1 : -1
+  const plus = amplitude + 1
+  const minus = amplitude - 1
+  const bend = Math.sin(omega) * Math.sqrt(2 * amplitude)
+  return [
+    amplitude * (plus - mirror * minus * cos + bend),
+    2 * amplitude * (mirror * minus - plus * cos),
+    amplitude * (plus - mirror * minus * cos - bend),
+    plus + mirror * minus * cos + bend,
+    -2 * (mirror * minus + plus * cos),
+    plus + mirror * minus * cos - bend
+  ]
+}
+
+function power(c0: number, c1: number, c2: number, omega: number): number {
+  const real = c0 + c1 * Math.cos(omega) + c2 * Math.cos(2 * omega)
+  const imaginary = c1 * Math.sin(omega) + c2 * Math.sin(2 * omega)
+  return real * real + imaginary * imaginary
+}
+
+export function responseDb(gains: readonly number[], frequencies: readonly number[], sampleRate = 48000): number[] {
+  const filters = gains.map((gain, band) => coefficients(band, gain, sampleRate))
+  return frequencies.map((hz) => {
+    const omega = (2 * Math.PI * hz) / sampleRate
+    return filters.reduce(
+      (total, [b0, b1, b2, a0, a1, a2]) =>
+        total + 10 * Math.log10(power(b0, b1, b2, omega) / power(a0, a1, a2, omega)),
+      0
+    )
+  })
+}
+
+export function xForFrequency(hz: number, width: number): number {
+  return (width * Math.log(hz / LOWEST_HZ)) / Math.log(HIGHEST_HZ / LOWEST_HZ)
+}
+
+export function yForGain(db: number, height: number): number {
+  return EQ_PLOT_PADDING + ((EQ_RANGE_DB - db) / (2 * EQ_RANGE_DB)) * (height - 2 * EQ_PLOT_PADDING)
+}
+
+export function gainForY(y: number, height: number): number {
+  return clampGain(EQ_RANGE_DB - ((y - EQ_PLOT_PADDING) / (height - 2 * EQ_PLOT_PADDING)) * 2 * EQ_RANGE_DB)
 }

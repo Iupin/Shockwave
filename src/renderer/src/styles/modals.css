@@ -131,6 +131,10 @@
   background: var(--accent);
 }
 
+.toggle:disabled {
+  opacity: 0.45;
+}
+
 .toggle-knob {
   display: block;
   width: 20px;
@@ -143,6 +147,183 @@
 .toggle.on .toggle-knob {
   background: var(--accent-text);
   transform: translateX(18px);
+}
+
+.settings-modal {
+  width: min(680px, calc(100% - 32px));
+  padding-block: 20px;
+}
+
+.settings-modal .setting-row {
+  padding: 11px 0;
+}
+
+.settings-modal .modal-actions {
+  margin-top: 4px;
+}
+
+.modal .audio-note {
+  margin: 0;
+  color: var(--text);
+}
+
+.setting-status {
+  margin-left: 10px;
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.equaliser {
+  padding: 11px 0 10px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.audio-settings + .setting-row {
+  border-top: 1px solid var(--glass-border);
+}
+
+.equaliser-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.equaliser-head strong {
+  flex: 1;
+}
+
+.equaliser-head .toggle {
+  margin-left: 8px;
+}
+
+.eq-plot {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  user-select: none;
+}
+
+.eq-well {
+  fill: var(--well);
+}
+
+.eq-grid {
+  stroke: var(--glass-border);
+}
+
+.eq-grid.zero {
+  stroke: var(--outline);
+}
+
+.eq-label {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.eq-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.eq-fill-top {
+  stop-color: var(--accent);
+  stop-opacity: 0.32;
+}
+
+.eq-fill-bottom {
+  stop-color: var(--accent);
+  stop-opacity: 0.03;
+}
+
+.eq-band {
+  outline: none;
+}
+
+.eq-band :is(text, line) {
+  pointer-events: none;
+}
+
+.eq-stem {
+  stroke: var(--hover);
+}
+
+.eq-hit {
+  fill: transparent;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.eq-ring {
+  fill: var(--accent-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.eq-handle {
+  fill: var(--accent);
+  stroke: var(--text);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.eq-value {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  paint-order: stroke;
+  stroke: var(--panel-color);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.eq-band:is(:hover, :active, :focus-visible) :is(.eq-ring, .eq-value) {
+  opacity: 1;
+}
+
+.eq-band:is(:hover, :active, :focus-visible) .eq-stem {
+  stroke: var(--outline);
+}
+
+.eq-band:is(:hover, :active, :focus-visible) .eq-label {
+  fill: var(--text);
+}
+
+.eq-band:focus-visible .eq-ring {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.equaliser.off .eq-line {
+  stroke: var(--muted);
+  stroke-opacity: 0.6;
+}
+
+.equaliser.off :is(.eq-fill-top, .eq-fill-bottom) {
+  stop-color: var(--muted);
+}
+
+.equaliser.off .eq-fill-top {
+  stop-opacity: 0.14;
+}
+
+.equaliser.off .eq-handle {
+  fill: var(--panel-color);
+  stroke: var(--muted);
+}
+
+.eq-band[aria-disabled='true'] {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .progress {
@@ -202,6 +383,7 @@
 }
 
 .menu.option-menu {
+  z-index: 35;
   overflow-x: hidden;
   transform-origin: top right;
 }
@@ -369,5 +551,9 @@
   .modal,
   .menu {
     animation: none;
+  }
+
+  .eq-ring {
+    transition: none;
   }
 }

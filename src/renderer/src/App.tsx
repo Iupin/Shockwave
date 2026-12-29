@@ -209,6 +209,8 @@ export default function App(): JSX.Element {
       open={settingsOpen}
       enabled={state.discordRichPresence}
       canReinstall={state.aftershockInstalled}
+      audioPrefs={audioPrefs}
+      audioFailed={playback.audioFailed}
       onClose={() => setSettingsOpen(false)}
       onToggle={async (value) => {
         await window.shockwave.setDiscordEnabled(value)

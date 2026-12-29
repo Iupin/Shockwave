@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ImportProgress } from '../../../shared/types'
 import { Icons } from '../icons'
 import { UpdateButton } from '../UpdateButton'
+import { LoudnessBadge } from './LoudnessBadge'
 import { Modal } from './Modal'
 
 export function TopBar({
@@ -64,6 +65,7 @@ export function TopBar({
       <button className="round" title="Settings" onClick={onSettings}>
         <Icons.Gear />
       </button>
+      <LoudnessBadge />
       <UpdateButton version={appVersion} />
       <button className="repo-chip" title={repositoryPath} onClick={() => void window.shockwave.openRepository()}>
         {repositoryPath}

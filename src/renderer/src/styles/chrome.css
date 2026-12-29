@@ -139,6 +139,42 @@
   padding-left: 48px;
 }
 
+/* Sits in the empty space at the start of the update cluster. */
+.loudness-badge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  margin: 0 -36px 0 auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+
+.loudness-badge + .update-cluster {
+  margin-left: 0;
+}
+
+.spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--track);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .version-tag,
 .repo-chip {
   color: var(--muted);
@@ -533,4 +569,26 @@ input[type='range']::-webkit-slider-thumb {
   border-radius: 50%;
   background: var(--text);
   box-shadow: 0 1px 4px var(--shadow);
+}
+
+@media (max-width: 1120px) {
+  /* The spinner and the gap before it are cancelled out, so nothing around it moves. */
+  .loudness-badge {
+    left: 16px;
+    margin-right: -28px;
+  }
+
+  .loudness-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
 }

@@ -1,11 +1,45 @@
 import { useState } from 'react'
 import { AftershockInstall } from '../AftershockInstall'
+import type { AudioPrefs } from '../audio/useAudioPrefs'
+import { loudnessText, useLoudnessProgress } from '../audio/useLoudnessProgress'
+import { Equaliser } from './Equaliser'
 import { Modal } from './Modal'
+import { Toggle } from './Toggle'
+
+function AudioSettings({ prefs, failed }: { prefs: AudioPrefs; failed: boolean }): JSX.Element {
+  const progress = useLoudnessProgress()
+  const help = progress.available
+    ? 'Plays every song at the same loudness. Your files are not changed.'
+    : 'Normalisation is unavailable because ffmpeg is missing.'
+  return (
+    <section className="audio-settings" aria-label="Audio">
+      {failed && <p className="audio-note">Audio processing is unavailable on this device.</p>}
+      <div className="setting-row">
+        <div>
+          <strong>
+            Normalise volume
+            {progress.running && progress.total > 0 && <span className="setting-status">{loudnessText(progress)}</span>}
+          </strong>
+          <p className="row-sub">{help}</p>
+        </div>
+        <Toggle
+          label="Normalise volume"
+          on={prefs.normalise}
+          disabled={failed || !progress.available}
+          onChange={prefs.setNormalise}
+        />
+      </div>
+      <Equaliser eq={prefs.eq} disabled={failed} onChange={prefs.setEq} />
+    </section>
+  )
+}
 
 export function SettingsModal({
   open,
   enabled,
   canReinstall,
+  audioPrefs,
+  audioFailed,
   onClose,
   onToggle,
   onInstalled
@@ -13,6 +47,8 @@ export function SettingsModal({
   open: boolean
   enabled: boolean
   canReinstall: boolean
+  audioPrefs: AudioPrefs
+  audioFailed: boolean
   onClose: () => void
   onToggle: (value: boolean) => void | Promise<void>
   onInstalled: () => void
@@ -21,8 +57,9 @@ export function SettingsModal({
   return (
     <>
       {open && (
-        <Modal onClose={onClose}>
+        <Modal className="settings-modal" onClose={onClose}>
           <h2>Settings</h2>
+          <AudioSettings prefs={audioPrefs} failed={audioFailed} />
           <div className="setting-row">
             <div>
               <strong>Discord Rich Presence</strong>
@@ -30,14 +67,7 @@ export function SettingsModal({
                 Show Shockwave on Discord, including the song you are playing and a duration bar.
               </p>
             </div>
-            <button
-              className={`toggle${enabled ? ' on' : ''}`}
-              role="switch"
-              aria-checked={enabled}
-              onClick={() => void onToggle(!enabled)}
-            >
-              <span className="toggle-knob" />
-            </button>
+            <Toggle label="Discord Rich Presence" on={enabled} onChange={(value) => void onToggle(value)} />
           </div>
           <div className="setting-row">
             <div>

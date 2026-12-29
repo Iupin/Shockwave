@@ -1,5 +1,7 @@
-import { altersSound, EQ_FREQUENCIES, type EqState } from './eq'
+import { altersSound, bandType, EQ_FREQUENCIES, EQ_PEAKING_Q, type EqState } from './eq'
 import limiterUrl from './limiter.worklet.ts?worker&url'
+
+export type AudioStatus = 'waiting' | 'ready' | 'failed'
 
 export interface AudioChain {
   readonly available: boolean
@@ -14,7 +16,6 @@ export interface AudioChain {
 const RAMP_SECONDS = 0.03
 // The filters keep ringing for a moment after a band has been ramped away.
 const BYPASS_DELAY_SECONDS = 0.25
-const PEAKING_Q = 1.41
 
 const unavailable: AudioChain = {
   available: false,
@@ -26,16 +27,11 @@ const unavailable: AudioChain = {
   dispose: () => {}
 }
 
-function filterType(band: number): BiquadFilterType {
-  if (band === 0) return 'lowshelf'
-  return band === EQ_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking'
-}
-
 function createBand(context: AudioContext, frequency: number, band: number): BiquadFilterNode {
   const filter = context.createBiquadFilter()
-  filter.type = filterType(band)
+  filter.type = bandType(band)
   filter.frequency.value = frequency
-  filter.Q.value = PEAKING_Q
+  filter.Q.value = EQ_PEAKING_Q
   filter.gain.value = 0
   return filter
 }
@@ -52,7 +48,7 @@ function createLimiterNode(context: AudioContext, active: boolean): AudioWorklet
 function buildChain(
   context: AudioContext,
   audio: HTMLAudioElement,
-  onAvailable: (available: boolean) => void
+  onStatus: (status: AudioStatus) => void
 ): AudioChain {
   const trackGain = context.createGain()
   const bands = EQ_FREQUENCIES.map((frequency, band) => createBand(context, frequency, band))
@@ -61,21 +57,21 @@ function buildChain(
   let source: MediaElementAudioSourceNode | null = null
   let limiter: AudioWorkletNode | null = null
   let disposed = false
-  let available = false
+  let status: AudioStatus = 'waiting'
   let gainBoosts = false
   let eqAlters = false
   let limiting = false
 
-  const setAvailable = (next: boolean): void => {
-    if (available === next || disposed) return
-    available = next
-    onAvailable(next)
+  const setStatus = (next: AudioStatus): void => {
+    if (status === next || status === 'failed' || disposed) return
+    status = next
+    onStatus(next)
   }
 
   // Attaching cannot be undone, and an element attached to a suspended context is silent. So the
   // element plays directly until the limiter is loaded and the context has run.
   const checkReady = (): void => {
-    if (limiter && context.state === 'running') setAvailable(true)
+    if (limiter && context.state === 'running') setStatus('ready')
   }
 
   // Nothing else restarts a context that the system stopped in the middle of a song.
@@ -99,7 +95,7 @@ function buildChain(
     limiter = null
     source?.disconnect()
     source?.connect(context.destination)
-    setAvailable(false)
+    setStatus('failed')
   }
 
   const load = async (): Promise<void> => {
@@ -134,19 +130,19 @@ function buildChain(
   context.addEventListener('statechange', onStateChange)
   document.addEventListener('visibilitychange', onVisibilityChange)
   navigator.mediaDevices?.addEventListener('devicechange', recover)
-  load().catch(() => {})
+  load().catch(() => setStatus('failed'))
 
   return {
     get available() {
-      return available
+      return status === 'ready'
     },
     attach: () => {
-      if (source || !available || context.state !== 'running') return
+      if (source || status !== 'ready' || context.state !== 'running') return
       try {
         source = context.createMediaElementSource(audio)
         source.connect(trackGain)
       } catch {
-        setAvailable(false)
+        setStatus('failed')
       }
     },
     resume: () => {
@@ -186,13 +182,14 @@ function buildChain(
   }
 }
 
-export function createAudioChain(audio: HTMLAudioElement, onAvailable: (available: boolean) => void): AudioChain {
+export function createAudioChain(audio: HTMLAudioElement, onStatus: (status: AudioStatus) => void): AudioChain {
   let context: AudioContext | undefined
   try {
     context = new AudioContext({ latencyHint: 'playback' })
-    return buildChain(context, audio, onAvailable)
+    return buildChain(context, audio, onStatus)
   } catch {
     void context?.close().catch(() => {})
+    onStatus('failed')
     return unavailable
   }
 }

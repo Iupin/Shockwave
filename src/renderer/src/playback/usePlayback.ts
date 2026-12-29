@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppSettings, Track } from '../../../shared/types'
-import { createAudioChain, type AudioChain } from '../audio/chain'
+import { createAudioChain, type AudioChain, type AudioStatus } from '../audio/chain'
 import type { EqState } from '../audio/eq'
 import { gainForStart } from '../audio/gain'
 import { trackUrl } from '../lib/format'
@@ -22,6 +22,7 @@ export interface Playback {
   endSeek(): void
   removeFromQueue(trackId: string): void
   audioAvailable: boolean
+  audioFailed: boolean
   frequencyResponse(frequencies: Float32Array): Float32Array
 }
 
@@ -37,7 +38,7 @@ export function usePlayback(
   const [playing, setPlaying] = useState(false)
   const [clock] = useState(createClock)
   const [duration, setDuration] = useState(0)
-  const [audioAvailable, setAudioAvailable] = useState(false)
+  const [audioStatus, setAudioStatus] = useState<AudioStatus>('waiting')
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const chainRef = useRef<AudioChain | null>(null)
   const tracksRef = useRef(tracks)
@@ -95,7 +96,7 @@ export function usePlayback(
     audio.preload = 'auto'
     audio.crossOrigin = 'anonymous'
     audioRef.current = audio
-    const chain = createAudioChain(audio, setAudioAvailable)
+    const chain = createAudioChain(audio, setAudioStatus)
     chainRef.current = chain
     const onEnded = (): void => {
       const list = queueRef.current
@@ -317,7 +318,8 @@ export function usePlayback(
     beginSeek,
     endSeek,
     removeFromQueue,
-    audioAvailable,
+    audioAvailable: audioStatus === 'ready',
+    audioFailed: audioStatus === 'failed',
     frequencyResponse
   }
 }
