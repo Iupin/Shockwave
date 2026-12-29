@@ -66,6 +66,9 @@ body,
 .backdrop-layer {
   position: absolute;
   inset: 0;
+}
+
+.backdrop-layer.fade-in {
   animation: backdrop-fade 600ms ease both;
 }
 
@@ -232,9 +235,7 @@ input::placeholder {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .backdrop-image,
-  .modal,
-  .menu {
+  .backdrop-image {
     animation: none;
   }
 }

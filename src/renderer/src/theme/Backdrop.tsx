@@ -13,9 +13,9 @@ export function Backdrop({ coverId }: { coverId?: string }): JSX.Element {
     setLayers((prev) => {
       const top = prev[prev.length - 1]
       if (top.coverId === coverId) return prev
-      const next = { key: top.key + 1, coverId }
-      // Fades do not run while the window is hidden, so there would be nothing to drop the old layers.
-      return document.hidden ? [next] : [...prev, next]
+      // Fades do not run while the window is hidden: swap the cover in place, or they would all play on return.
+      if (document.hidden) return [...prev.slice(0, -1), { ...top, coverId }]
+      return [...prev, { key: top.key + 1, coverId }]
     })
   }, [coverId])
 
@@ -26,7 +26,11 @@ export function Backdrop({ coverId }: { coverId?: string }): JSX.Element {
       {layers.map((layer) => {
         const url = coverUrl(layer)
         return (
-          <div key={layer.key} className="backdrop-layer" onAnimationEnd={() => dropBeneath(layer.key)}>
+          <div
+            key={layer.key}
+            className={layer.key === 0 ? 'backdrop-layer' : 'backdrop-layer fade-in'}
+            onAnimationEnd={() => dropBeneath(layer.key)}
+          >
             <div className="backdrop-image" style={url ? { backgroundImage: `url("${url}")` } : undefined} />
           </div>
         )
