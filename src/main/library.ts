@@ -6,7 +6,7 @@ import { extname, isAbsolute, join, relative } from 'path'
 import { parseFile } from 'music-metadata'
 import { AUDIO_EXTENSIONS, Track, TrackEdit } from '../shared/types'
 import { ffmpegBinary } from './ffmpeg'
-import { mergeLoudness, type LoudnessResult } from './loudness-queue'
+import { applicableResults, mergeLoudness, type LoudnessResult } from './loudness-queue'
 import { deleteLyrics, pruneLyrics } from './lyrics'
 import { removeTrackFromAllPlaylists } from './playlists'
 import { RepositoryLayout, readJson, writeJson } from './repository'
@@ -46,11 +46,11 @@ export function saveLibrary(layout: RepositoryLayout, tracks: Track[]): void {
   writeJson(layout.libraryFile, { tracks })
 }
 
-export function applyLoudness(layout: RepositoryLayout, results: LoudnessResult[]): Track[] {
+export function applyLoudness(layout: RepositoryLayout, results: LoudnessResult[]): LoudnessResult[] {
   const tracks = loadLibrary(layout)
-  const next = mergeLoudness(tracks, results)
-  if (next !== tracks) saveLibrary(layout, next)
-  return next
+  const applied = applicableResults(tracks, results)
+  if (applied.length > 0) saveLibrary(layout, mergeLoudness(tracks, applied))
+  return applied
 }
 
 function savedLoudness(layout: RepositoryLayout): LoudnessResult[] {

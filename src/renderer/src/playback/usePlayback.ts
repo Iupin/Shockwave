@@ -48,7 +48,8 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
   useEffect(() => {
     setQueue((prev) => {
       if (prev.length === 0) return prev
-      const next = prev.map((track) => tracks.find((item) => item.id === track.id) ?? track)
+      const byId = new Map(tracks.map((track) => [track.id, track]))
+      const next = prev.map((track) => byId.get(track.id) ?? track)
       return next.every((track, index) => track === prev[index]) ? prev : next
     })
   }, [tracks])

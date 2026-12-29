@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AppState, ImportProgress, Track } from '../../shared/types'
+import { mergeLoudnessUpdates } from './audio/loudnessUpdates'
 import { Changelog } from './Changelog'
 import { ConfirmDelete } from './components/ConfirmDelete'
 import { ContextMenu, menuAt, type MenuTarget } from './components/ContextMenu'
@@ -133,9 +134,16 @@ export default function App(): JSX.Element {
       .catch(() => {})
       .finally(() => setBooting(false))
     const offState = window.shockwave.onState(setState)
+    const offLoudness = window.shockwave.onLoudnessUpdated((updates) =>
+      setState((prev) => {
+        const tracks = mergeLoudnessUpdates(prev.tracks, updates)
+        return tracks === prev.tracks ? prev : { ...prev, tracks }
+      })
+    )
     const offProgress = window.shockwave.onImportProgress(setImportProgress)
     return () => {
       offState()
+      offLoudness()
       offProgress()
     }
   }, [])

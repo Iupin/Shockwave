@@ -30,6 +30,11 @@ export interface Track {
   loudness?: TrackLoudness
 }
 
+export interface LoudnessUpdate {
+  id: string
+  loudness: TrackLoudness
+}
+
 export interface LoudnessProgress {
   done: number
   total: number

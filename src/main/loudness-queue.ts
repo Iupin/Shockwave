@@ -1,16 +1,14 @@
-import type { LoudnessProgress, Track, TrackLoudness } from '../shared/types'
+import type { LoudnessProgress, LoudnessUpdate, Track, TrackLoudness } from '../shared/types'
 
-export interface LoudnessResult {
-  id: string
+export interface LoudnessResult extends LoudnessUpdate {
   size: number
   mtimeMs: number
-  loudness: TrackLoudness
 }
 
 export interface QueueDeps {
   listTracks(): Track[]
   pathFor(track: Track): string | null
-  measure(file: string, signal: AbortSignal): Promise<TrackLoudness>
+  measure(file: string, signal: AbortSignal): Promise<TrackLoudness | null>
   applyResults(results: LoudnessResult[]): void
   onProgress(progress: LoudnessProgress): void
 }
@@ -36,6 +34,11 @@ export function pendingOrder(tracks: Track[], priority: string[]): Track[] {
   return [...first, ...pending.values()]
 }
 
+export function applicableResults(tracks: Track[], results: LoudnessResult[]): LoudnessResult[] {
+  const versions = new Set(tracks.map(versionKey))
+  return results.filter((result) => versions.has(versionKey(result)))
+}
+
 export function mergeLoudness(tracks: Track[], results: LoudnessResult[]): Track[] {
   const byVersion = new Map(results.map((result) => [versionKey(result), result.loudness]))
   let changed = false
@@ -50,13 +53,14 @@ export function mergeLoudness(tracks: Track[], results: LoudnessResult[]): Track
 
 export function createLoudnessQueue(
   deps: QueueDeps,
-  options: { concurrency?: number; batchSize?: number } = {}
+  options: { concurrency?: number; batchSize?: number; progressInterval?: number } = {}
 ): LoudnessQueue {
   const concurrency = options.concurrency ?? 2
   const batchSize = options.batchSize ?? 5
+  const progressInterval = options.progressInterval ?? 500
   const inFlight = new Map<string, { controller: AbortController; settled: Promise<void> }>()
-  // Versions already measured since start(), so a result that could not be
-  // saved is retried on the next start instead of in a loop.
+  // Versions already tried since start(), so a track that got no result or
+  // could not be saved is retried on the next start instead of in a loop.
   const attempted = new Set<string>()
   const missing = new Set<string>()
   let tracks: Track[] = []
@@ -66,14 +70,32 @@ export function createLoudnessQueue(
   let running = false
   let available = true
   let done = 0
+  let reportedAt = 0
+  let reportedRunning = false
+  let reportTimer: ReturnType<typeof setTimeout> | null = null
+  let latest: LoudnessProgress | null = null
 
   const pending = (): Track[] =>
     pendingOrder(tracks, priority).filter(
       (track) => !inFlight.has(track.id) && !missing.has(track.id) && !attempted.has(versionKey(track))
     )
 
+  const sendLatest = (): void => {
+    if (reportTimer) clearTimeout(reportTimer)
+    reportTimer = null
+    if (!latest) return
+    const progress = latest
+    latest = null
+    reportedAt = Date.now()
+    reportedRunning = progress.running
+    deps.onProgress(progress)
+  }
+
   const report = (remaining: number): void => {
-    deps.onProgress({ done, total: done + remaining, running, available })
+    latest = { done, total: done + remaining, running, available }
+    const wait = reportedAt + progressInterval - Date.now()
+    if (running !== reportedRunning || wait <= 0) sendLatest()
+    else reportTimer ??= setTimeout(sendLatest, wait)
   }
 
   const flush = (): void => {
@@ -95,9 +117,11 @@ export function createLoudnessQueue(
         inFlight.delete(id)
         if (!controller.signal.aborted) {
           attempted.add(versionKey(track))
-          batch.push({ id, size, mtimeMs, loudness })
-          done += 1
-          if (batch.length >= batchSize) flush()
+          if (loudness) {
+            batch.push({ id, size, mtimeMs, loudness })
+            done += 1
+            if (batch.length >= batchSize) flush()
+          }
         }
         pump()
       },

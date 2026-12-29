@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { measureFile, parseEbur128 } from '../src/main/loudness'
+import { measureFile, measurementResult, parseEbur128 } from '../src/main/loudness'
 
 const frame =
   '[Parsed_ebur128_0 @ 000001789820aac0] t: 4.899977   TARGET:-23 LUFS    M: -22.7 S: -22.7     I: -31.5 LUFS       LRA:   0.0 LU  FTPK: -19.0 dBFS  TPK: -19.0 dBFS'
@@ -61,5 +61,21 @@ test('measureFile resolves failed when the process exits with an error', async (
 test('measureFile does not spawn anything once aborted', async () => {
   const controller = new AbortController()
   controller.abort()
-  assert.deepEqual(await measureFile('shockwave-no-such-ffmpeg', 'song.mp3', controller.signal), { failed: true })
+  assert.equal(await measureFile('shockwave-no-such-ffmpeg', 'song.mp3', controller.signal), null)
+})
+
+test('measureFile gives no result when aborted while running', async () => {
+  const controller = new AbortController()
+  const result = measureFile(process.execPath, 'song.mp3', controller.signal)
+  controller.abort()
+  assert.equal(await result, null)
+})
+
+test('measurementResult tells a terminated ffmpeg from one that could not decode', () => {
+  assert.deepEqual(measurementResult(0, summary('-9.8', '0.3')), { lufs: -9.8, peak: 0.3 })
+  assert.deepEqual(measurementResult(3199971767, 'Invalid data found when processing input'), { failed: true })
+  assert.deepEqual(measurementResult(4294967274, 'Invalid argument'), { failed: true })
+  assert.equal(measurementResult(null, frame), null)
+  assert.equal(measurementResult(1, frame), null)
+  assert.equal(measurementResult(4294967295, frame), null)
 })

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createLoudnessQueue, mergeLoudness, pendingOrder } from '../src/main/loudness-queue'
+import { applicableResults, createLoudnessQueue, mergeLoudness, pendingOrder } from '../src/main/loudness-queue'
 import type { LoudnessQueue, LoudnessResult } from '../src/main/loudness-queue'
 import type { LoudnessProgress, Track, TrackLoudness } from '../src/shared/types'
 
@@ -30,7 +30,7 @@ interface Harness {
   progress: LoudnessProgress[]
   peakRunning: number
   queue: LoudnessQueue
-  finish(id: string, loudness?: TrackLoudness): Promise<void>
+  finish(id: string, loudness?: TrackLoudness | null): Promise<void>
   fail(id: string): Promise<void>
 }
 
@@ -38,10 +38,10 @@ const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolv
 
 function harness(
   ids: string[],
-  options?: { concurrency?: number; batchSize?: number },
+  options?: { concurrency?: number; batchSize?: number; progressInterval?: number },
   onApply?: (h: Harness) => void
 ): Harness {
-  const running = new Map<string, { resolve(value: TrackLoudness): void; reject(error: Error): void }>()
+  const running = new Map<string, { resolve(value: TrackLoudness | null): void; reject(error: Error): void }>()
   const h: Harness = {
     library: ids.map((id) => track(id)),
     missing: new Set(),
@@ -78,7 +78,7 @@ function harness(
           h.peakRunning = Math.max(h.peakRunning, running.size)
           signal.addEventListener('abort', () => {
             running.delete(file)
-            resolve({ failed: true })
+            resolve(null)
           })
         }),
       applyResults: (results) => {
@@ -88,7 +88,7 @@ function harness(
       },
       onProgress: (progress) => h.progress.push(progress)
     },
-    options
+    { progressInterval: 0, ...options }
   )
   return h
 }
@@ -170,6 +170,21 @@ test('missing files are skipped and failed measurements are recorded', async () 
   assert.deepEqual(last(h), { done: 2, total: 2, running: false, available: true })
 })
 
+test('a measurement without a result is skipped until the next start', async () => {
+  const h = harness(['a', 'b'], { concurrency: 1 })
+  h.queue.start()
+  await h.finish('a', null)
+  h.queue.refresh()
+  await h.finish('b')
+  assert.deepEqual(h.started, ['a', 'b'])
+  assert.deepEqual(applied(h), [['b']])
+  assert.equal(h.library[0].loudness, undefined)
+  assert.deepEqual(last(h), { done: 1, total: 1, running: false, available: true })
+  await h.queue.stop()
+  h.queue.start()
+  assert.deepEqual(h.started, ['a', 'b', 'a'])
+})
+
 test('a rejected measurement stops the queue and reports it unavailable', async () => {
   const h = harness(['a', 'b', 'c'])
   h.queue.start()
@@ -238,6 +253,40 @@ test('progress counts only the current run and ends once', async () => {
   assert.deepEqual(last(h), { done: 0, total: 1, running: true, available: true })
   await h.finish('c')
   assert.deepEqual(last(h), { done: 1, total: 1, running: false, available: true })
+})
+
+test('progress is throttled but the end of a run is always reported at once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const h = harness(['a', 'b', 'c', 'd', 'e'], { concurrency: 1, progressInterval: 500 })
+  h.queue.start()
+  await h.finish('a')
+  await h.finish('b')
+  assert.deepEqual(h.progress.map((item) => item.done), [0])
+  t.mock.timers.tick(500)
+  assert.deepEqual(h.progress.map((item) => item.done), [0, 2])
+  await h.finish('c')
+  await h.finish('d')
+  await h.finish('e')
+  assert.deepEqual(last(h), { done: 5, total: 5, running: false, available: true })
+  assert.equal(h.progress.length, 3)
+  t.mock.timers.tick(5000)
+  assert.equal(h.progress.length, 3)
+})
+
+test('stop reports the end of the run despite the throttle', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const h = harness(['a', 'b', 'c'], { concurrency: 1, progressInterval: 500 })
+  h.queue.start()
+  await h.finish('a')
+  await h.queue.stop()
+  t.mock.timers.tick(5000)
+  assert.deepEqual(h.progress.map((item) => item.running), [true, false])
+})
+
+test('applicableResults keeps only results for the current version of a track', () => {
+  const tracks = [track('a'), track('b', { mtimeMs: 2 })]
+  const results = ['a', 'b', 'gone'].map((id) => ({ id, size: 1000, mtimeMs: 5000, loudness: measured }))
+  assert.deepEqual(applicableResults(tracks, results), [results[0]])
 })
 
 test('mergeLoudness changes only the loudness of matching entries', () => {

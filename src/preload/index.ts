@@ -11,6 +11,7 @@ import type {
   SearchResults,
   PresencePayload,
   LoudnessProgress,
+  LoudnessUpdate,
   Lyrics,
   SyncStatus,
   TrackEdit,
@@ -54,6 +55,13 @@ const api = {
     ipcRenderer.on('loudness-progress', listener)
     return () => {
       ipcRenderer.removeListener('loudness-progress', listener)
+    }
+  },
+  onLoudnessUpdated: (callback: (updates: LoudnessUpdate[]) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, updates: LoudnessUpdate[]): void => callback(updates)
+    ipcRenderer.on('loudness-updated', listener)
+    return () => {
+      ipcRenderer.removeListener('loudness-updated', listener)
     }
   },
   markAftershockInstalled: (): Promise<void> => ipcRenderer.invoke('mark-aftershock-installed'),

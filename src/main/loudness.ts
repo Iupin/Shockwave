@@ -4,6 +4,9 @@ import type { TrackLoudness } from '../shared/types'
 
 const OUTPUT_TAIL = 16384
 const SILENCE_LUFS = -70
+// Windows reports a process killed from outside as a plain exit code: 1 from
+// taskkill, -1 from Stop-Process. ffmpeg's own failures use other codes.
+const TERMINATED_CODES = [1, 4294967295]
 
 export function parseEbur128(stderr: string): TrackLoudness {
   const start = stderr.lastIndexOf('Summary:')
@@ -15,10 +18,16 @@ export function parseEbur128(stderr: string): TrackLoudness {
   return { lufs, peak }
 }
 
-export function measureFile(ffmpeg: string, file: string, signal?: AbortSignal): Promise<TrackLoudness> {
+export function measurementResult(code: number | null, output: string): TrackLoudness | null {
+  if (code === 0) return parseEbur128(output)
+  return code === null || TERMINATED_CODES.includes(code) ? null : { failed: true }
+}
+
+// Resolves null when the measurement was cut short and says nothing about the file.
+export function measureFile(ffmpeg: string, file: string, signal?: AbortSignal): Promise<TrackLoudness | null> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      resolve({ failed: true })
+      resolve(null)
       return
     }
     const child = spawn(
@@ -50,7 +59,7 @@ export function measureFile(ffmpeg: string, file: string, signal?: AbortSignal):
     })
     child.on('close', (code) => {
       signal?.removeEventListener('abort', abort)
-      resolve(code === 0 ? parseEbur128(output) : { failed: true })
+      resolve(signal?.aborted ? null : measurementResult(code, output))
     })
   })
 }

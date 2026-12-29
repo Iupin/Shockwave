@@ -7,6 +7,7 @@ import {
   AppSettings,
   AppState,
   LoudnessProgress,
+  LoudnessUpdate,
   PresencePayload,
   SearchResults,
   TrackEdit
@@ -87,8 +88,8 @@ function openLoudnessQueue(current: RepositoryLayout): LoudnessQueue {
     },
     measure: (file, signal) => measureFile(ffmpegBinary(), file, signal),
     applyResults: (results) => {
-      applyLoudness(current, results)
-      if (!quitting) void refreshRenderer()
+      const updates: LoudnessUpdate[] = applyLoudness(current, results).map(({ id, loudness }) => ({ id, loudness }))
+      if (updates.length > 0) send('loudness-updated', updates)
     },
     onProgress: (progress) => {
       if (loudnessQueue === queue) setLoudnessProgress(progress)
@@ -369,10 +370,14 @@ ipcMain.handle('choose-repository', async () => {
     return buildState()
   }
   const root = result.filePaths[0]
-  writeUserConfig({ repositoryPath: root })
-  layout = ensureRepository(root)
-  await scanLibrary(layout)
-  return buildState()
+  return withLoudnessPaused(async () => {
+    loudnessQueue = null
+    loudnessRoot = null
+    writeUserConfig({ repositoryPath: root })
+    layout = ensureRepository(root)
+    await scanLibrary(layout)
+    return buildState()
+  })
 })
 
 ipcMain.handle('open-repository', async () => {
