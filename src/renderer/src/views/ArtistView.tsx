@@ -1,7 +1,11 @@
+import { useMemo } from 'react'
 import type { Track } from '../../../shared/types'
+import { SortMenu } from '../components/SortMenu'
 import { TrackTable, type TrackActions } from '../components/TrackTable'
 import { Icons } from '../icons'
 import { coverUrl, songCount, tracksForArtist } from '../lib/format'
+import { sortTracks } from '../sorting'
+import { trackSortOptions, useSort } from '../useSort'
 
 export function ArtistView({
   artist,
@@ -12,7 +16,9 @@ export function ArtistView({
   tracks: Track[]
   actions: TrackActions
 }): JSX.Element {
-  const artistTracks = tracksForArtist(tracks, artist)
+  const [sort, setSort] = useSort('artist', trackSortOptions, { key: 'album', dir: 'asc' })
+  const artistTracks = useMemo(() => tracksForArtist(tracks, artist), [tracks, artist])
+  const shown = useMemo(() => sortTracks(artistTracks, sort), [artistTracks, sort])
   const artistCover = artistTracks.find((track) => track.coverId) ?? artistTracks[0]
   return (
     <>
@@ -28,14 +34,15 @@ export function ArtistView({
             <button
               className="primary"
               style={{ marginTop: 16 }}
-              onClick={() => actions.playList(artistTracks, 0)}
+              onClick={() => actions.playList(shown, 0)}
             >
               Play
             </button>
           )}
         </div>
+        {shown.length > 0 && <SortMenu options={trackSortOptions} value={sort} onChange={setSort} />}
       </div>
-      <TrackTable tracks={artistTracks} {...actions} />
+      <TrackTable tracks={shown} sort={sort} onSort={setSort} {...actions} />
     </>
   )
 }

@@ -8,6 +8,8 @@ import {
   genresOf,
   loadGenre,
   loadSort,
+  matchGenre,
+  nextSortOnHeader,
   orderedForPlay,
   saveGenre,
   saveSort,
@@ -191,6 +193,15 @@ test('albumsOf excludes unknown albums', () => {
   assert.deepEqual(albumsOf([track({ album: '' }), track({ album: '  ' }), track({ album: 'unknown album' })]), [])
 })
 
+test('albumsOf takes the first positive year', () => {
+  const years = (...values: (number | undefined)[]): (number | undefined)[] =>
+    albumsOf(values.map((year) => track({ year }))).map((entry) => entry.year)
+  assert.deepEqual(years(0, 1999, 2005), [1999])
+  assert.deepEqual(years(undefined, 0, 1999), [1999])
+  assert.deepEqual(years(-1, NaN, 1999), [1999])
+  assert.deepEqual(years(0, undefined), [undefined])
+})
+
 test('albums sort by every key in both directions', () => {
   const albums = [
     album({ album: 'B', artist: 'z', year: 1999, addedAt: NEW, count: 2 }),
@@ -269,6 +280,27 @@ test('filterByGenre matches without case or outer spaces and null keeps all', ()
   assert.deepEqual(filterByGenre(tracks, null), tracks)
 })
 
+test('matchGenre finds a stored genre without case and drops one that is gone', () => {
+  assert.equal(matchGenre(['Jazz', 'Rock'], 'rock '), 'Rock')
+  assert.equal(matchGenre(['Jazz'], 'Rock'), null)
+  assert.equal(matchGenre(['Jazz'], null), null)
+})
+
+test('nextSortOnHeader flips the active key', () => {
+  assert.deepEqual(nextSortOnHeader({ key: 'title', dir: 'asc' }, 'title'), { key: 'title', dir: 'desc' })
+  assert.deepEqual(nextSortOnHeader({ key: 'year', dir: 'desc' }, 'year'), { key: 'year', dir: 'asc' })
+})
+
+test('nextSortOnHeader starts a new key ascending, except dates and years', () => {
+  const next = (clicked: TrackSortKey): Sort<TrackSortKey> => nextSortOnHeader({ key: 'title', dir: 'desc' }, clicked)
+  for (const key of ['manual', 'artist', 'album', 'duration'] as const) {
+    assert.deepEqual(next(key), { key, dir: 'asc' })
+  }
+  for (const key of ['addedAt', 'year'] as const) {
+    assert.deepEqual(next(key), { key, dir: 'desc' })
+  }
+})
+
 const allowed = ['title', 'year'] as const
 const fallback: Sort<'title' | 'year'> = { key: 'title', dir: 'asc' }
 
@@ -321,4 +353,18 @@ test('orderedForPlay queues the shown list at the clicked track', () => {
   const shown = [track({ id: 'c' }), track({ id: 'a' }), track({ id: 'b' })]
   assert.deepEqual(orderedForPlay(shown, 'b'), { queue: shown, index: 2 })
   assert.deepEqual(orderedForPlay(shown, 'gone'), { queue: shown, index: 0 })
+})
+
+test('playing from a sorted, filtered list queues what is shown and starts at the clicked row', () => {
+  const library = [
+    track({ id: 'a', title: 'Delta', genre: 'Rock' }),
+    track({ id: 'b', title: 'Alpha', genre: 'Jazz' }),
+    track({ id: 'c', title: 'Bravo', genre: 'rock' }),
+    track({ id: 'd', title: 'Charlie', genre: 'Rock' })
+  ]
+  const shown = sortTracks(filterByGenre(library, 'Rock'), { key: 'title', dir: 'asc' })
+  const { queue, index } = orderedForPlay(shown, 'd')
+  assert.deepEqual(queue.map((item) => item.id), ['c', 'd', 'a'])
+  assert.equal(queue[index].id, 'd')
+  assert.equal(queue[index + 1].id, 'a')
 })

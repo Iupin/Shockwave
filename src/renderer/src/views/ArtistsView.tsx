@@ -1,15 +1,27 @@
 import { useMemo } from 'react'
 import type { Track } from '../../../shared/types'
+import { SortMenu } from '../components/SortMenu'
 import { Icons } from '../icons'
 import { coverUrl, songCount } from '../lib/format'
-import { artistsOf, sortArtists } from '../sorting'
+import { artistsOf, sortArtists, type ArtistSortKey } from '../sorting'
+import { useSort, type SortOption } from '../useSort'
 import type { View } from './view'
 
+const artistSortOptions: SortOption<ArtistSortKey>[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'count', label: 'Songs' },
+  { key: 'addedAt', label: 'Date added' }
+]
+
 export function ArtistsView({ tracks, goTo }: { tracks: Track[]; goTo: (next: View) => void }): JSX.Element {
-  const artists = useMemo(() => sortArtists(artistsOf(tracks), { key: 'name', dir: 'asc' }), [tracks])
+  const [sort, setSort] = useSort('artists', artistSortOptions, { key: 'name', dir: 'asc' })
+  const artists = useMemo(() => sortArtists(artistsOf(tracks), sort), [tracks, sort])
   return (
     <>
-      <h2 className="section-title">Artists</h2>
+      <div className="section-head">
+        <h2 className="section-title">Artists</h2>
+        {artists.length > 0 && <SortMenu options={artistSortOptions} value={sort} onChange={setSort} />}
+      </div>
       {artists.length === 0 ? (
         <p className="empty">Nothing here yet.</p>
       ) : (

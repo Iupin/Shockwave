@@ -8,6 +8,13 @@ export function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
+const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+export function formatDate(iso: string): string {
+  const time = Date.parse(iso)
+  return Number.isNaN(time) ? '' : dateFormat.format(time)
+}
+
 export function songCount(count: number): string {
   return `${count} ${count === 1 ? 'song' : 'songs'}`
 }

@@ -1,9 +1,19 @@
 import { useMemo } from 'react'
 import type { Track } from '../../../shared/types'
+import { SortMenu } from '../components/SortMenu'
 import { Icons } from '../icons'
 import { coverUrl, songCount } from '../lib/format'
-import { albumsOf, sortAlbums, type AlbumEntry } from '../sorting'
+import { albumsOf, sortAlbums, type AlbumEntry, type AlbumSortKey } from '../sorting'
+import { useSort, type SortOption } from '../useSort'
 import type { View } from './view'
+
+const albumSortOptions: SortOption<AlbumSortKey>[] = [
+  { key: 'name', label: 'Album' },
+  { key: 'artist', label: 'Artist' },
+  { key: 'year', label: 'Year' },
+  { key: 'addedAt', label: 'Date added' },
+  { key: 'count', label: 'Songs' }
+]
 
 export function AlbumCard({ entry, goTo }: { entry: AlbumEntry; goTo: (next: View) => void }): JSX.Element {
   const { artist, album } = entry
@@ -20,10 +30,14 @@ export function AlbumCard({ entry, goTo }: { entry: AlbumEntry; goTo: (next: Vie
 }
 
 export function AlbumsView({ tracks, goTo }: { tracks: Track[]; goTo: (next: View) => void }): JSX.Element {
-  const albums = useMemo(() => sortAlbums(albumsOf(tracks), { key: 'name', dir: 'asc' }), [tracks])
+  const [sort, setSort] = useSort('albums', albumSortOptions, { key: 'name', dir: 'asc' })
+  const albums = useMemo(() => sortAlbums(albumsOf(tracks), sort), [tracks, sort])
   return (
     <>
-      <h2 className="section-title">Albums</h2>
+      <div className="section-head">
+        <h2 className="section-title">Albums</h2>
+        {albums.length > 0 && <SortMenu options={albumSortOptions} value={sort} onChange={setSort} />}
+      </div>
       {albums.length === 0 ? (
         <p className="empty">Nothing here yet.</p>
       ) : (

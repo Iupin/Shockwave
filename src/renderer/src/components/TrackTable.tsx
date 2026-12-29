@@ -1,7 +1,9 @@
 import type { MouseEvent } from 'react'
 import type { Track } from '../../../shared/types'
 import { Icons } from '../icons'
-import { coverUrl, formatTime, isUnknownAlbum, isUnknownArtist } from '../lib/format'
+import { coverUrl, formatDate, formatTime, isUnknownAlbum, isUnknownArtist } from '../lib/format'
+import { nextSortOnHeader, orderedForPlay, type Sort, type TrackSortKey } from '../sorting'
+import { SortArrow } from './SortMenu'
 
 export interface TrackActions {
   currentId?: string
@@ -17,10 +19,43 @@ export interface TrackActions {
 
 export interface TrackTableProps extends TrackActions {
   tracks: Track[]
+  sort?: Sort<TrackSortKey>
+  onSort?: (next: Sort<TrackSortKey>) => void
+}
+
+function SortHeader({
+  column,
+  label,
+  className,
+  sort,
+  onSort
+}: {
+  column: TrackSortKey
+  label: string
+  className?: string
+  sort?: Sort<TrackSortKey>
+  onSort?: (next: Sort<TrackSortKey>) => void
+}): JSX.Element {
+  if (!sort || !onSort) return <th className={className}>{label}</th>
+  const active = sort.key === column
+  return (
+    <th className={className} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button
+        className={`sort-head ${active ? 'active' : ''}`}
+        title={`Sort by ${label.toLowerCase()}`}
+        onClick={() => onSort(nextSortOnHeader(sort, column))}
+      >
+        {label}
+        {active && <SortArrow dir={sort.dir} />}
+      </button>
+    </th>
+  )
 }
 
 export function TrackTable({
   tracks,
+  sort,
+  onSort,
   currentId,
   likedSet,
   playList,
@@ -34,15 +69,20 @@ export function TrackTable({
   if (tracks.length === 0) {
     return <p className="empty">Nothing here yet.</p>
   }
+  const play = (track: Track): void => {
+    const { queue, index } = orderedForPlay(tracks, track.id)
+    playList(queue, index)
+  }
   return (
     <table className="track-table">
       <thead>
         <tr>
           <th className="col-index">#</th>
-          <th>Title</th>
-          <th className="col-album">Album</th>
+          <SortHeader column="title" label="Title" sort={sort} onSort={onSort} />
+          <SortHeader column="album" label="Album" className="col-album" sort={sort} onSort={onSort} />
+          <SortHeader column="addedAt" label="Date added" className="col-added" sort={sort} onSort={onSort} />
           <th className="col-actions"></th>
-          <th className="col-time">Time</th>
+          <SortHeader column="duration" label="Duration" className="col-time" sort={sort} onSort={onSort} />
         </tr>
       </thead>
       <tbody>
@@ -50,11 +90,11 @@ export function TrackTable({
           <tr
             key={track.id}
             className={`row ${currentId === track.id ? 'playing' : ''}`}
-            onDoubleClick={() => playList(tracks, index)}
+            onDoubleClick={() => play(track)}
             onContextMenu={(event) => onMenu(event, track.id)}
           >
             <td className="row-index">
-              <span className="row-play" onClick={() => playList(tracks, index)}>
+              <span className="row-play" onClick={() => play(track)}>
                 <Icons.Play />
               </span>
               <span className="index-num">{index + 1}</span>
@@ -99,6 +139,7 @@ export function TrackTable({
                 </button>
               )}
             </td>
+            <td className="col-added">{formatDate(track.addedAt)}</td>
             <td>
               <div className="row-actions">
                 <button className={`heart ${likedSet.has(track.id) ? 'liked' : ''}`} onClick={() => onLike(track.id)}>

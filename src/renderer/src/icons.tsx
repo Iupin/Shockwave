@@ -121,6 +121,26 @@ export const Icons = {
       <path d="m9 6 6 6-6 6 1.5 1.5L18 12 10.5 4.5z" />
     </Svg>
   ),
+  ChevronDown: () => (
+    <Svg>
+      <path d="m6 9 6 6 6-6 1.5 1.5L12 18l-7.5-7.5z" />
+    </Svg>
+  ),
+  ArrowUp: () => (
+    <Svg>
+      <path d="M12 4 5 11l1.5 1.5L11 8v12h2V8l4.5 4.5L19 11z" />
+    </Svg>
+  ),
+  ArrowDown: () => (
+    <Svg>
+      <path d="m12 20 7-7-1.5-1.5L13 16V4h-2v12l-4.5-4.5L5 13z" />
+    </Svg>
+  ),
+  Check: () => (
+    <Svg>
+      <path d="m9.5 18.5-6-6L5 11l4.5 4.5L19 6l1.5 1.5z" />
+    </Svg>
+  ),
   Trash: () => (
     <Svg>
       <path d="M9 3h6l1 2h5v2H3V5h5zm1 6h2v8h-2zm4 0h2v8h-2zM6 8h12l-1 13H7z" />

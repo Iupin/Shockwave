@@ -55,6 +55,10 @@ function dateValue(iso: string): SortValue {
   return Number.isNaN(time) ? undefined : time
 }
 
+function yearValue(year: number | undefined): number | undefined {
+  return year !== undefined && year > 0 ? year : undefined
+}
+
 function newest(a: string, b: string): string {
   return (dateValue(b) ?? -Infinity) > (dateValue(a) ?? -Infinity) ? b : a
 }
@@ -134,14 +138,14 @@ export function albumsOf(tracks: Track[]): AlbumEntry[] {
     if (entry) {
       entry.count += 1
       entry.addedAt = newest(entry.addedAt, track.addedAt)
-      entry.year ??= track.year
+      entry.year ??= yearValue(track.year)
       entry.coverId ??= track.coverId
     } else {
       albums.set(key, {
         artist: track.artist.trim(),
         album: track.album.trim(),
         coverId: track.coverId,
-        year: track.year,
+        year: yearValue(track.year),
         addedAt: track.addedAt,
         count: 1
       })
@@ -193,6 +197,16 @@ export function filterByGenre(tracks: Track[], genre: string | null): Track[] {
   if (genre === null) return tracks
   const wanted = fold(genre)
   return tracks.filter((track) => fold(track.genre ?? '') === wanted)
+}
+
+export function matchGenre(genres: string[], wanted: string | null): string | null {
+  if (wanted === null) return null
+  return genres.find((genre) => fold(genre) === fold(wanted)) ?? null
+}
+
+export function nextSortOnHeader<K extends string>(current: Sort<K>, clicked: K): Sort<K> {
+  if (current.key === clicked) return { key: clicked, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+  return { key: clicked, dir: clicked === 'addedAt' || clicked === 'year' ? 'desc' : 'asc' }
 }
 
 function sortStorageKey(viewKey: string): string {

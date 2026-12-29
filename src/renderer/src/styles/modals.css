@@ -201,6 +201,38 @@
   outline-offset: -2px;
 }
 
+.menu.option-menu {
+  overflow-x: hidden;
+  transform-origin: top right;
+}
+
+.option-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.option-menu .option-label {
+  flex: 1;
+}
+
+.option-menu [aria-checked='true'] {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.option-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.option-check svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
 .menu .danger-item {
   color: var(--danger-text);
 }

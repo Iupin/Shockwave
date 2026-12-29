@@ -29,6 +29,45 @@
   gap: 16px;
 }
 
+.option-btn {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  max-width: 200px;
+  padding: 6px 12px 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.option-btn svg,
+.sort-arrow svg {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-count {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.list-tools {
+  display: flex;
+  gap: 8px;
+}
+
 .show-all {
   color: var(--muted);
   font-size: 13px;
@@ -175,13 +214,37 @@
   text-align: left;
 }
 
+.sort-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.sort-head:hover,
+.sort-head.active {
+  color: var(--text);
+}
+
 .track-table .col-index {
   width: 52px;
   text-align: right;
 }
 
 .track-table .col-album {
-  width: 32%;
+  width: 28%;
+}
+
+.track-table .col-added {
+  width: 124px;
+}
+
+.track-table td.col-added {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .track-table .col-actions {
@@ -189,7 +252,7 @@
 }
 
 .track-table .col-time {
-  width: 72px;
+  width: 100px;
   text-align: right;
 }
 
@@ -219,7 +282,7 @@
   color: var(--accent-ink);
 }
 
-.row.playing :is(.album-link, .row-sub, .duration) {
+.row.playing :is(.album-link, .row-sub, .col-added, .duration) {
   color: var(--text);
 }
 
@@ -328,6 +391,7 @@
 }
 
 .hero-text {
+  flex: 1;
   min-width: 0;
 }
 
@@ -519,6 +583,12 @@
   margin-bottom: 16px;
   font-size: 22px;
   font-weight: 700;
+}
+
+@media (max-width: 1120px) {
+  .track-table .col-added {
+    display: none;
+  }
 }
 
 .setup {

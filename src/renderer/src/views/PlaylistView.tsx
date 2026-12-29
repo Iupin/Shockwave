@@ -1,8 +1,14 @@
+import { useMemo } from 'react'
 import type { Playlist, Track } from '../../../shared/types'
+import { SortMenu } from '../components/SortMenu'
 import { TrackTable, type TrackActions } from '../components/TrackTable'
 import { Icons } from '../icons'
 import { songCount } from '../lib/format'
+import { sortTracks, type TrackSortKey } from '../sorting'
+import { trackSortOptions, useSort, type SortOption } from '../useSort'
 import type { View } from './view'
+
+const sortOptions: SortOption<TrackSortKey>[] = [{ key: 'manual', label: 'Playlist order' }, ...trackSortOptions]
 
 export function PlaylistView({
   playlist,
@@ -15,9 +21,13 @@ export function PlaylistView({
   goTo: (next: View) => void
   actions: TrackActions
 }): JSX.Element {
-  const playlistTracks = playlist.trackIds
-    .map((id) => tracks.find((track) => track.id === id))
-    .filter((track): track is Track => Boolean(track))
+  const [sort, setSort] = useSort(`playlist:${playlist.id}`, sortOptions, { key: 'manual', dir: 'asc' })
+  const shown = useMemo(() => {
+    const playlistTracks = playlist.trackIds
+      .map((id) => tracks.find((track) => track.id === id))
+      .filter((track): track is Track => Boolean(track))
+    return sortTracks(playlistTracks, sort)
+  }, [playlist.trackIds, tracks, sort])
   return (
     <>
       <div className="playlist-hero">
@@ -41,8 +51,9 @@ export function PlaylistView({
             </button>
           )}
         </div>
+        {shown.length > 0 && <SortMenu options={sortOptions} value={sort} onChange={setSort} />}
       </div>
-      <TrackTable tracks={playlistTracks} {...actions} />
+      <TrackTable tracks={shown} sort={sort} onSort={setSort} {...actions} />
     </>
   )
 }
