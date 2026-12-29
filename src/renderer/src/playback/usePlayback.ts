@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppSettings, Track } from '../../../shared/types'
 import { createAudioChain, type AudioChain, type AudioStatus } from '../audio/chain'
-import type { EqState } from '../audio/eq'
+import { DEFAULT_SAMPLE_RATE, type EqState } from '../audio/eq'
 import { gainForStart } from '../audio/gain'
 import { trackUrl } from '../lib/format'
 import { createClock, type Clock } from './clock'
@@ -23,6 +23,7 @@ export interface Playback {
   removeFromQueue(trackId: string): void
   audioAvailable: boolean
   audioFailed: boolean
+  sampleRate: number
   frequencyResponse(frequencies: Float32Array): Float32Array
 }
 
@@ -320,6 +321,7 @@ export function usePlayback(
     removeFromQueue,
     audioAvailable: audioStatus === 'ready',
     audioFailed: audioStatus === 'failed',
+    sampleRate: chainRef.current?.sampleRate ?? DEFAULT_SAMPLE_RATE,
     frequencyResponse
   }
 }

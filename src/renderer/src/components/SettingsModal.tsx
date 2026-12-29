@@ -6,11 +6,19 @@ import { Equaliser } from './Equaliser'
 import { Modal } from './Modal'
 import { Toggle } from './Toggle'
 
-function AudioSettings({ prefs, failed }: { prefs: AudioPrefs; failed: boolean }): JSX.Element {
+function AudioSettings({
+  prefs,
+  failed,
+  sampleRate
+}: {
+  prefs: AudioPrefs
+  failed: boolean
+  sampleRate: number
+}): JSX.Element {
   const progress = useLoudnessProgress()
   const help = progress.available
     ? 'Plays every song at the same loudness. Your files are not changed.'
-    : 'Normalisation is unavailable because ffmpeg is missing.'
+    : 'New songs cannot be measured because ffmpeg is missing.'
   return (
     <section className="audio-settings" aria-label="Audio">
       {failed && <p className="audio-note">Audio processing is unavailable on this device.</p>}
@@ -25,11 +33,11 @@ function AudioSettings({ prefs, failed }: { prefs: AudioPrefs; failed: boolean }
         <Toggle
           label="Normalise volume"
           on={prefs.normalise}
-          disabled={failed || !progress.available}
+          disabled={failed || (!progress.available && !prefs.normalise)}
           onChange={prefs.setNormalise}
         />
       </div>
-      <Equaliser eq={prefs.eq} disabled={failed} onChange={prefs.setEq} />
+      <Equaliser eq={prefs.eq} disabled={failed} sampleRate={sampleRate} onChange={prefs.setEq} />
     </section>
   )
 }
@@ -40,6 +48,7 @@ export function SettingsModal({
   canReinstall,
   audioPrefs,
   audioFailed,
+  sampleRate,
   onClose,
   onToggle,
   onInstalled
@@ -49,6 +58,7 @@ export function SettingsModal({
   canReinstall: boolean
   audioPrefs: AudioPrefs
   audioFailed: boolean
+  sampleRate: number
   onClose: () => void
   onToggle: (value: boolean) => void | Promise<void>
   onInstalled: () => void
@@ -59,7 +69,7 @@ export function SettingsModal({
       {open && (
         <Modal className="settings-modal" onClose={onClose}>
           <h2>Settings</h2>
-          <AudioSettings prefs={audioPrefs} failed={audioFailed} />
+          <AudioSettings prefs={audioPrefs} failed={audioFailed} sampleRate={sampleRate} />
           <div className="setting-row">
             <div>
               <strong>Discord Rich Presence</strong>

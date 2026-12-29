@@ -571,7 +571,8 @@ input[type='range']::-webkit-slider-thumb {
   box-shadow: 0 1px 4px var(--shadow);
 }
 
-@media (max-width: 1120px) {
+/* Below this width the top bar has no room for the text of a five-digit count. */
+@media (max-width: 1540px) {
   /* The spinner and the gap before it are cancelled out, so nothing around it moves. */
   .loudness-badge {
     left: 16px;

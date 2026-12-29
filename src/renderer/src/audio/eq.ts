@@ -15,6 +15,7 @@ export const EQ_FREQUENCIES: readonly number[] = [31, 62, 125, 250, 500, 1000, 2
 export const EQ_RANGE_DB = 12
 export const EQ_PEAKING_Q = 1.41
 export const EQ_PLOT_PADDING = 14
+export const DEFAULT_SAMPLE_RATE = 48000
 
 export const EQ_PRESETS: readonly EqPreset[] = [
   { id: 'flat', label: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
@@ -103,6 +104,8 @@ export function bandType(band: number): 'lowshelf' | 'peaking' | 'highshelf' {
 
 // The Web Audio biquad formulas, as [b0, b1, b2, a0, a1, a2].
 function coefficients(band: number, gain: number, sampleRate: number): number[] {
+  // Web Audio passes sound through unchanged when a filter sits at or above half the sample rate.
+  if (EQ_FREQUENCIES[band] >= sampleRate / 2) return [1, 0, 0, 1, 0, 0]
   const amplitude = 10 ** (gain / 40)
   const omega = (2 * Math.PI * EQ_FREQUENCIES[band]) / sampleRate
   const cos = Math.cos(omega)
@@ -132,10 +135,14 @@ function power(c0: number, c1: number, c2: number, omega: number): number {
   return real * real + imaginary * imaginary
 }
 
-export function responseDb(gains: readonly number[], frequencies: readonly number[], sampleRate = 48000): number[] {
+export function responseDb(
+  gains: readonly number[],
+  frequencies: readonly number[],
+  sampleRate = DEFAULT_SAMPLE_RATE
+): number[] {
   const filters = gains.map((gain, band) => coefficients(band, gain, sampleRate))
   return frequencies.map((hz) => {
-    const omega = (2 * Math.PI * hz) / sampleRate
+    const omega = (2 * Math.PI * Math.min(hz, sampleRate / 2)) / sampleRate
     return filters.reduce(
       (total, [b0, b1, b2, a0, a1, a2]) =>
         total + 10 * Math.log10(power(b0, b1, b2, omega) / power(a0, a1, a2, omega)),

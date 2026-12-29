@@ -33,8 +33,8 @@ function shortHertz(hz: number): string {
   return hz < 1000 ? String(hz) : `${hz / 1000}k`
 }
 
-function linePath(gains: readonly number[]): string {
-  return responseDb(gains, SAMPLES)
+function linePath(gains: readonly number[], sampleRate: number): string {
+  return responseDb(gains, SAMPLES, sampleRate)
     .map((db, index) => {
       const x = LEFT + xForFrequency(SAMPLES[index], PLOT_WIDTH)
       return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${yForGain(db, PLOT_HEIGHT).toFixed(2)}`
@@ -54,18 +54,23 @@ function gainForKey(event: KeyboardEvent, gain: number): number | null {
 export function Equaliser({
   eq,
   disabled,
+  sampleRate,
   onChange
 }: {
   eq: EqState
   disabled: boolean
+  sampleRate: number
   onChange: (next: EqState) => void
 }): JSX.Element {
   const id = useId()
   const svgRef = useRef<SVGSVGElement>(null)
   // The distance from the pointer to the handle's centre, so that grabbing its edge does not move it.
-  const grab = useRef<{ band: number; offset: number } | null>(null)
+  const grab = useRef<{ pointerId: number; band: number; offset: number } | null>(null)
   const active = eq.enabled && !disabled
-  const line = useMemo(() => linePath(active ? eq.gains : FLAT.gains), [active, eq.gains])
+  const line = useMemo(
+    () => linePath(active ? eq.gains : FLAT.gains, sampleRate),
+    [active, eq.gains, sampleRate]
+  )
   const presetId = presetIdFor(eq.gains)
   const presetLabel = EQ_PRESETS.find((preset) => preset.id === presetId)?.label ?? 'Custom'
 
@@ -81,13 +86,19 @@ export function Equaliser({
   }
 
   const onPointerDown = (event: PointerEvent<SVGGElement>, band: number): void => {
-    if (disabled || event.button !== 0) return
+    if (disabled || grab.current || event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    grab.current = { band, offset: pointerY(event) - yForGain(eq.gains[band], PLOT_HEIGHT) }
+    grab.current = {
+      pointerId: event.pointerId,
+      band,
+      offset: pointerY(event) - yForGain(eq.gains[band], PLOT_HEIGHT)
+    }
   }
 
   const onPointerMove = (event: PointerEvent, band: number): void => {
-    if (grab.current?.band === band) setGain(band, gainForY(pointerY(event) - grab.current.offset, PLOT_HEIGHT))
+    const held = grab.current
+    if (held?.pointerId !== event.pointerId || held.band !== band) return
+    setGain(band, gainForY(pointerY(event) - held.offset, PLOT_HEIGHT))
   }
 
   const onKeyDown = (event: KeyboardEvent, band: number): void => {
@@ -181,8 +192,8 @@ export function Equaliser({
               aria-disabled={disabled}
               onPointerDown={(event) => onPointerDown(event, band)}
               onPointerMove={(event) => onPointerMove(event, band)}
-              onLostPointerCapture={() => {
-                grab.current = null
+              onLostPointerCapture={(event) => {
+                if (grab.current?.pointerId === event.pointerId) grab.current = null
               }}
               onDoubleClick={() => {
                 if (!disabled) setGain(band, 0)

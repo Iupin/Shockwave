@@ -49,7 +49,10 @@ export function OptionMenu<V extends string | null>({
   }
 
   useLayoutEffect(() => {
-    if (place) menuRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
+    const menu = menuRef.current
+    if (!place || !menu) return
+    const target = menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu.querySelector('button')
+    target?.focus()
   }, [place])
 
   useEffect(() => {

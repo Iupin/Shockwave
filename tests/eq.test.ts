@@ -200,3 +200,10 @@ test('responseDb follows the sample rate', () => {
   near(responseDb(single(8, 12), [8000], 44100)[0], 12, 0.01)
   assert.notEqual(responseDb(single(8, 12), [14000], 44100)[0], responseDb(single(8, 12), [14000])[0])
 })
+
+test('responseDb leaves out bands the sample rate cannot hold', () => {
+  near(responseDb(single(9, 12), [16000], 16000)[0], 0, 1e-9)
+  near(responseDb(single(8, 12), [4000, 8000], 16000)[1], 0, 1e-9)
+  const [nyquist, beyond] = responseDb(single(7, 12), [8000, 20000], 16000)
+  assert.equal(beyond, nyquist)
+})

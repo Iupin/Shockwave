@@ -257,6 +257,8 @@
 .eq-hit {
   fill: transparent;
   cursor: ns-resize;
+  /* touch-action is ignored on inline elements, and shapes are inline by default. */
+  display: block;
   touch-action: none;
 }
 

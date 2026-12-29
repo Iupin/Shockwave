@@ -1,10 +1,11 @@
-import { altersSound, bandType, EQ_FREQUENCIES, EQ_PEAKING_Q, type EqState } from './eq'
+import { altersSound, bandType, DEFAULT_SAMPLE_RATE, EQ_FREQUENCIES, EQ_PEAKING_Q, type EqState } from './eq'
 import limiterUrl from './limiter.worklet.ts?worker&url'
 
 export type AudioStatus = 'waiting' | 'ready' | 'failed'
 
 export interface AudioChain {
   readonly available: boolean
+  readonly sampleRate: number
   attach(): void
   resume(): void
   setTrackGain(linear: number): void
@@ -19,6 +20,7 @@ const BYPASS_DELAY_SECONDS = 0.25
 
 const unavailable: AudioChain = {
   available: false,
+  sampleRate: DEFAULT_SAMPLE_RATE,
   attach: () => {},
   resume: () => {},
   setTrackGain: () => {},
@@ -136,6 +138,7 @@ function buildChain(
     get available() {
       return status === 'ready'
     },
+    sampleRate: context.sampleRate,
     attach: () => {
       if (source || status !== 'ready' || context.state !== 'running') return
       try {
