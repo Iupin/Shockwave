@@ -1,8 +1,9 @@
 import { EQ_FREQUENCIES, type EqState } from './eq'
-import { dbToLinear } from './gain'
+import limiterUrl from './limiter.worklet.ts?worker&url'
 
 export interface AudioChain {
   readonly available: boolean
+  attach(): void
   resume(): void
   setTrackGain(linear: number): void
   setEq(state: EqState): void
@@ -11,14 +12,13 @@ export interface AudioChain {
 }
 
 const RAMP_SECONDS = 0.03
+// The filters keep ringing for a moment after a boost has been ramped away.
+const BYPASS_DELAY_SECONDS = 0.25
 const PEAKING_Q = 1.41
-const LIMIT_DB = -1
-const LIMIT_RATIO = 20
-// A compressor node always adds make-up gain: 0.6 of the reduction it gives a full-scale signal.
-const MAKEUP_DB = -0.6 * LIMIT_DB * (1 - 1 / LIMIT_RATIO)
 
 const unavailable: AudioChain = {
   available: false,
+  attach: () => {},
   resume: () => {},
   setTrackGain: () => {},
   setEq: () => {},
@@ -40,37 +40,75 @@ function createBand(context: AudioContext, frequency: number, band: number): Biq
   return filter
 }
 
-function createLimiter(context: AudioContext): DynamicsCompressorNode {
-  const limiter = context.createDynamicsCompressor()
-  limiter.threshold.value = LIMIT_DB
-  limiter.knee.value = 0
-  limiter.ratio.value = LIMIT_RATIO
-  limiter.attack.value = 0.003
-  limiter.release.value = 0.25
-  return limiter
+function createLimiterNode(context: AudioContext, active: boolean): AudioWorkletNode {
+  return new AudioWorkletNode(context, 'limiter', {
+    channelCount: 2,
+    channelCountMode: 'explicit',
+    outputChannelCount: [2],
+    parameterData: { active: active ? 1 : 0 }
+  })
 }
 
-function buildChain(context: AudioContext, audio: HTMLAudioElement): AudioChain {
+function buildChain(
+  context: AudioContext,
+  audio: HTMLAudioElement,
+  onAvailable: (available: boolean) => void
+): AudioChain {
   const trackGain = context.createGain()
   const bands = EQ_FREQUENCIES.map((frequency, band) => createBand(context, frequency, band))
-  const makeupTrim = context.createGain()
-  makeupTrim.gain.value = dbToLinear(-MAKEUP_DB)
-  const nodes: AudioNode[] = [trackGain, ...bands, createLimiter(context), makeupTrim, context.destination]
-  nodes.reduce((from, to) => from.connect(to))
+  const filtered = bands.reduce<AudioNode>((from, to) => from.connect(to), trackGain)
 
   let source: MediaElementAudioSourceNode | null = null
-  let failed = false
+  let limiter: AudioWorkletNode | null = null
+  let disposed = false
+  let available = false
+  let gainBoosts = false
+  let eqBoosts = false
+  let limiting = false
+
+  const setAvailable = (next: boolean): void => {
+    if (available === next || disposed) return
+    available = next
+    onAvailable(next)
+  }
 
   // Attaching cannot be undone, and an element attached to a suspended context is silent. So the
-  // element plays directly until the context runs, and is only switched over while it is paused.
-  const attach = (): void => {
-    if (source || failed || context.state !== 'running' || !audio.paused) return
-    try {
-      source = context.createMediaElementSource(audio)
-      source.connect(trackGain)
-    } catch {
-      failed = true
-    }
+  // element plays directly until the limiter is loaded and the context has run.
+  const checkReady = (): void => {
+    if (limiter && context.state === 'running') setAvailable(true)
+  }
+
+  // Nothing else restarts a context that the system stopped in the middle of a song.
+  const recover = (): void => {
+    if (!source || audio.paused || context.state === 'running' || context.state === 'closed') return
+    void context.resume().catch(() => {})
+  }
+
+  const onStateChange = (): void => {
+    checkReady()
+    recover()
+  }
+
+  const onVisibilityChange = (): void => {
+    if (document.visibilityState === 'visible') recover()
+  }
+
+  // A worklet that has thrown only outputs silence.
+  const onLimiterError = (): void => {
+    limiter?.disconnect()
+    limiter = null
+    source?.disconnect()
+    source?.connect(context.destination)
+    setAvailable(false)
+  }
+
+  const load = async (): Promise<void> => {
+    await context.audioWorklet.addModule(limiterUrl)
+    if (disposed) return
+    limiter = createLimiterNode(context, limiting)
+    limiter.addEventListener('processorerror', onLimiterError)
+    filtered.connect(limiter).connect(context.destination)
+    checkReady()
   }
 
   const ramp = (param: AudioParam, value: number): void => {
@@ -80,18 +118,49 @@ function buildChain(context: AudioContext, audio: HTMLAudioElement): AudioChain 
     param.linearRampToValueAtTime(value, now + RAMP_SECONDS)
   }
 
-  context.addEventListener('statechange', attach)
+  // Called before a boost is ramped in, and releases the limiter only after one is ramped out.
+  const updateLimiting = (): void => {
+    const next = gainBoosts || eqBoosts
+    if (next === limiting) return
+    limiting = next
+    const active = limiter?.parameters.get('active')
+    if (!active) return
+    const now = context.currentTime
+    active.cancelScheduledValues(now)
+    active.setValueAtTime(next ? 1 : 0, next ? now : now + RAMP_SECONDS + BYPASS_DELAY_SECONDS)
+  }
+
+  context.addEventListener('statechange', onStateChange)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  navigator.mediaDevices?.addEventListener('devicechange', recover)
+  load().catch(() => {})
 
   return {
     get available() {
-      return !failed
+      return available
+    },
+    attach: () => {
+      if (source || !available || context.state !== 'running') return
+      try {
+        source = context.createMediaElementSource(audio)
+        source.connect(trackGain)
+      } catch {
+        setAvailable(false)
+      }
     },
     resume: () => {
       if (context.state !== 'running') void context.resume().catch(() => {})
-      attach()
     },
-    setTrackGain: (linear) => ramp(trackGain.gain, linear),
-    setEq: ({ enabled, gains }) => bands.forEach((filter, band) => ramp(filter.gain, enabled ? gains[band] : 0)),
+    setTrackGain: (linear) => {
+      gainBoosts = linear > 1
+      updateLimiting()
+      ramp(trackGain.gain, linear)
+    },
+    setEq: ({ enabled, gains }) => {
+      eqBoosts = enabled && gains.some((gain) => gain > 0)
+      updateLimiting()
+      bands.forEach((filter, band) => ramp(filter.gain, enabled ? gains[band] : 0))
+    },
     frequencyResponse: (frequencies) => {
       const hertz = new Float32Array(frequencies)
       const total = new Float32Array(frequencies.length)
@@ -106,18 +175,21 @@ function buildChain(context: AudioContext, audio: HTMLAudioElement): AudioChain 
       return total
     },
     dispose: () => {
-      context.removeEventListener('statechange', attach)
+      disposed = true
+      context.removeEventListener('statechange', onStateChange)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      navigator.mediaDevices?.removeEventListener('devicechange', recover)
       source?.disconnect()
       void context.close().catch(() => {})
     }
   }
 }
 
-export function createAudioChain(audio: HTMLAudioElement): AudioChain {
+export function createAudioChain(audio: HTMLAudioElement, onAvailable: (available: boolean) => void): AudioChain {
   let context: AudioContext | undefined
   try {
     context = new AudioContext({ latencyHint: 'playback' })
-    return buildChain(context, audio)
+    return buildChain(context, audio, onAvailable)
   } catch {
     void context?.close().catch(() => {})
     return unavailable

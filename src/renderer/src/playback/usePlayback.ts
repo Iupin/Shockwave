@@ -37,7 +37,7 @@ export function usePlayback(
   const [playing, setPlaying] = useState(false)
   const [clock] = useState(createClock)
   const [duration, setDuration] = useState(0)
-  const [chain, setChain] = useState<AudioChain | null>(null)
+  const [audioAvailable, setAudioAvailable] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const chainRef = useRef<AudioChain | null>(null)
   const tracksRef = useRef(tracks)
@@ -67,9 +67,14 @@ export function usePlayback(
     chainRef.current?.setTrackGain(gainForStart(normaliseRef.current, latest?.loudness))
   }, [])
 
+  const beginTrack = useCallback((track: Track | undefined): void => {
+    chainRef.current?.attach()
+    applyTrackGain(track)
+  }, [])
+
   const startTrack = useCallback((audio: HTMLAudioElement, track: Track): void => {
     audio.src = trackUrl(track)
-    applyTrackGain(track)
+    beginTrack(track)
     clock.set(0)
     setDuration(track.duration || 0)
     chainRef.current?.resume()
@@ -90,16 +95,15 @@ export function usePlayback(
     audio.preload = 'auto'
     audio.crossOrigin = 'anonymous'
     audioRef.current = audio
-    const chain = createAudioChain(audio)
+    const chain = createAudioChain(audio, setAudioAvailable)
     chainRef.current = chain
-    setChain(chain)
     const onEnded = (): void => {
       const list = queueRef.current
       const index = queueIndexRef.current
       const settings = settingsRef.current
       if (settings.repeat === 'one') {
         audio.currentTime = 0
-        applyTrackGain(list[index])
+        beginTrack(list[index])
         chain.resume()
         void audio.play()
         setPlaying(true)
@@ -216,7 +220,7 @@ export function usePlayback(
       setPlaying(false)
     } else {
       // Playing a finished song starts it again from the beginning.
-      if (audio.ended) applyTrackGain(current)
+      if (audio.ended) beginTrack(current)
       chainRef.current?.resume()
       void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
     }
@@ -294,8 +298,8 @@ export function usePlayback(
 
   const frequencyResponse = useCallback(
     (frequencies: Float32Array): Float32Array =>
-      chain?.frequencyResponse(frequencies) ?? new Float32Array(frequencies.length),
-    [chain]
+      chainRef.current?.frequencyResponse(frequencies) ?? new Float32Array(frequencies.length),
+    []
   )
 
   return {
@@ -313,7 +317,7 @@ export function usePlayback(
     beginSeek,
     endSeek,
     removeFromQueue,
-    audioAvailable: chain?.available ?? false,
+    audioAvailable,
     frequencyResponse
   }
 }
