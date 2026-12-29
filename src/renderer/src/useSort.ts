@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { loadSort, saveSort, type Sort, type TrackSortKey } from './sorting'
 
 export interface SortOption<K extends string> {
@@ -23,9 +23,12 @@ export function useSort<K extends string>(
   const [sort, setSort] = useState(() =>
     loadSort(window.localStorage, viewKey, options.map((option) => option.key), fallback)
   )
-  const change = (next: Sort<K>): void => {
-    setSort(next)
-    saveSort(window.localStorage, viewKey, next)
-  }
+  const change = useCallback(
+    (next: Sort<K>): void => {
+      setSort(next)
+      saveSort(window.localStorage, viewKey, next)
+    },
+    [viewKey]
+  )
   return [sort, change]
 }

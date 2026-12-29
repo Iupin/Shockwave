@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AppState, ImportProgress, Track } from '../../shared/types'
 import { Changelog } from './Changelog'
 import { ConfirmDelete } from './components/ConfirmDelete'
@@ -59,27 +59,6 @@ export default function App(): JSX.Element {
   const { current, playList } = playback
   const theme = useTheme(state.tracks, current)
 
-  const openMenu = (event: MouseEvent, trackId: string): void => {
-    event.preventDefault()
-    event.stopPropagation()
-    setMenu(menuAt(event, trackId))
-  }
-
-  const openEdit = (track: Track): void => {
-    setPendingEdit(track)
-    setMenu(null)
-  }
-
-  const openAlbum = (track: Track): void => {
-    if (isUnknownAlbum(track.album)) return
-    goTo({ kind: 'album', artist: track.artist, album: track.album })
-  }
-
-  const openArtist = (track: Track): void => {
-    if (isUnknownArtist(track.artist)) return
-    goTo({ kind: 'artist', artist: track.artist })
-  }
-
   const liked = state.playlists.find((p) => p.id === 'liked')
   const likedSet = useMemo(() => new Set(liked?.trackIds ?? []), [liked])
 
@@ -103,6 +82,32 @@ export default function App(): JSX.Element {
       setView(next)
     },
     [historyIndex, rememberScroll]
+  )
+
+  const actions = useMemo<TrackActions>(
+    () => ({
+      currentId: current?.id,
+      likedSet,
+      playList,
+      onLike: (id) => void window.shockwave.toggleLike(id),
+      onMenu: (event, trackId) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setMenu(menuAt(event, trackId))
+      },
+      onEdit: (track) => {
+        setPendingEdit(track)
+        setMenu(null)
+      },
+      onDelete: setPendingDelete,
+      onAlbum: (track) => {
+        if (!isUnknownAlbum(track.album)) goTo({ kind: 'album', artist: track.artist, album: track.album })
+      },
+      onArtist: (track) => {
+        if (!isUnknownArtist(track.artist)) goTo({ kind: 'artist', artist: track.artist })
+      }
+    }),
+    [current?.id, likedSet, playList, goTo]
   )
 
   const back = (): void => {
@@ -256,18 +261,6 @@ export default function App(): JSX.Element {
     if (view.kind !== 'search') goTo({ kind: 'search' })
   }
 
-  const actions: TrackActions = {
-    currentId: current?.id,
-    likedSet,
-    playList,
-    onLike: (id) => void window.shockwave.toggleLike(id),
-    onMenu: openMenu,
-    onEdit: openEdit,
-    onDelete: setPendingDelete,
-    onAlbum: openAlbum,
-    onArtist: openArtist
-  }
-
   return (
     <>
       <Backdrop coverId={theme.coverId} />
@@ -355,7 +348,7 @@ export default function App(): JSX.Element {
             track={current}
             cover={coverUrl(current)}
             backdropId={theme.coverId}
-            elapsed={playback.elapsed}
+            clock={playback.clock}
             onClose={() => setLyricsOpen(false)}
           />
         )}

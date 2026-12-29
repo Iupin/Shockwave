@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Lyrics, Track } from '../../shared/types'
+import type { Playback } from './playback/usePlayback'
 import { Backdrop } from './theme/Backdrop'
 
 function activeLine(lyrics: Lyrics, elapsed: number): number {
@@ -16,13 +17,13 @@ export function LyricsPanel({
   track,
   cover,
   backdropId,
-  elapsed,
+  clock,
   onClose
 }: {
   track: Track
   cover?: string
   backdropId?: string
-  elapsed: number
+  clock: Playback['clock']
   onClose: () => void
 }): JSX.Element {
   const [lyrics, setLyrics] = useState<Lyrics | null>(null)
@@ -49,7 +50,7 @@ export function LyricsPanel({
     load(false)
   }, [track.id])
 
-  const current = lyrics ? activeLine(lyrics, elapsed) : -1
+  const current = useSyncExternalStore(clock.subscribe, () => (lyrics ? activeLine(lyrics, clock.get()) : -1))
 
   useEffect(() => {
     if (current < 0) return

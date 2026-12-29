@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppSettings, Track } from '../../../shared/types'
 import { trackUrl } from '../lib/format'
+import { createClock, type Clock } from './clock'
 
 export interface Playback {
   current: Track | undefined
   queue: Track[]
   queueIndex: number
   playing: boolean
-  elapsed: number
+  clock: Pick<Clock, 'get' | 'subscribe'>
   duration: number
   playList(tracks: Track[], index: number): void
   toggle(): void
@@ -23,7 +24,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
   const [queue, setQueue] = useState<Track[]>([])
   const [queueIndex, setQueueIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [elapsed, setElapsed] = useState(0)
+  const [clock] = useState(createClock)
   const [duration, setDuration] = useState(0)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const queueRef = useRef<Track[]>([])
@@ -82,7 +83,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
       queueIndexRef.current = nextIndex
       setQueueIndex(nextIndex)
       audio.src = trackUrl(next)
-      setElapsed(0)
+      clock.set(0)
       setDuration(next.duration || 0)
       void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
     }
@@ -92,7 +93,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
       }
     }
     audio.addEventListener('timeupdate', () => {
-      if (!seekingRef.current) setElapsed(audio.currentTime)
+      if (!seekingRef.current) clock.set(audio.currentTime)
     })
     audio.addEventListener('durationchange', syncDuration)
     audio.addEventListener('loadedmetadata', syncDuration)
@@ -139,7 +140,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
     return () => window.clearInterval(timer)
   }, [playing, current?.id])
 
-  const playList = (tracks: Track[], index: number): void => {
+  const playList = useCallback((tracks: Track[], index: number): void => {
     const audio = audioRef.current
     if (!audio || !tracks[index]) return
     queueRef.current = tracks
@@ -147,10 +148,10 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
     setQueue(tracks)
     setQueueIndex(index)
     audio.src = trackUrl(tracks[index])
-    setElapsed(0)
+    clock.set(0)
     setDuration(tracks[index].duration || 0)
     void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
-  }
+  }, [])
 
   const toggle = (): void => {
     const audio = audioRef.current
@@ -218,7 +219,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
     queueIndexRef.current = nextIndex
     setQueueIndex(nextIndex)
     audio.src = trackUrl(next)
-    setElapsed(0)
+    clock.set(0)
     setDuration(next.duration || 0)
     void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
   }
@@ -233,7 +234,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
   }
 
   const seek = (seconds: number): void => {
-    setElapsed(seconds)
+    clock.set(seconds)
     const audio = audioRef.current
     if (audio && Number.isFinite(seconds)) {
       audio.currentTime = seconds
@@ -245,7 +246,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
     queue,
     queueIndex,
     playing,
-    elapsed,
+    clock,
     duration,
     playList,
     toggle,

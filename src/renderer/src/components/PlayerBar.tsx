@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useSyncExternalStore, type CSSProperties } from 'react'
 import type { AppSettings, RepeatMode } from '../../../shared/types'
 import { Icons } from '../icons'
 import { coverUrl, formatTime, isUnknownAlbum, isUnknownArtist } from '../lib/format'
@@ -9,6 +9,27 @@ import type { TrackActions } from './TrackTable'
 function sliderFill(value: number, max: number): CSSProperties {
   const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0
   return { '--ratio': ratio } as CSSProperties
+}
+
+function SeekBar({ playback, length }: { playback: Playback; length: number }): JSX.Element {
+  const elapsed = useSyncExternalStore(playback.clock.subscribe, playback.clock.get)
+  return (
+    <div className="seek">
+      <span className="time">{formatTime(elapsed)}</span>
+      <input
+        type="range"
+        min={0}
+        max={length}
+        step={0.1}
+        value={elapsed}
+        style={sliderFill(elapsed, length)}
+        onPointerDown={playback.beginSeek}
+        onPointerUp={playback.endSeek}
+        onChange={(event) => playback.seek(Number(event.target.value))}
+      />
+      <span className="time">{formatTime(length)}</span>
+    </div>
+  )
 }
 
 export function PlayerBar({
@@ -34,7 +55,7 @@ export function PlayerBar({
   onInstalled: () => void
   onPromptSeen: () => void
 }): JSX.Element {
-  const { current, playing, elapsed, duration } = playback
+  const { current, playing, duration } = playback
   const { likedSet, onLike, onAlbum, onArtist } = actions
   const length = Number.isFinite(duration) && duration > 0 ? duration : current?.duration || 0
   return (
@@ -111,21 +132,7 @@ export function PlayerBar({
             {settings.repeat === 'one' ? <Icons.RepeatOne /> : <Icons.Repeat />}
           </button>
         </div>
-        <div className="seek">
-          <span className="time">{formatTime(elapsed)}</span>
-          <input
-            type="range"
-            min={0}
-            max={length}
-            step={0.1}
-            value={elapsed}
-            style={sliderFill(elapsed, length)}
-            onPointerDown={playback.beginSeek}
-            onPointerUp={playback.endSeek}
-            onChange={(event) => playback.seek(Number(event.target.value))}
-          />
-          <span className="time">{formatTime(length)}</span>
-        </div>
+        <SeekBar playback={playback} length={length} />
       </div>
       <div className="volume-wrap">
         <SyncButton
