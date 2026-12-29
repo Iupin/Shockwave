@@ -291,6 +291,11 @@ test('nextSortOnHeader flips the active key', () => {
   assert.deepEqual(nextSortOnHeader({ key: 'year', dir: 'desc' }, 'year'), { key: 'year', dir: 'asc' })
 })
 
+test('nextSortOnHeader starts song counts with the most first', () => {
+  assert.deepEqual(nextSortOnHeader<AlbumSortKey>({ key: 'name', dir: 'asc' }, 'count'), { key: 'count', dir: 'desc' })
+  assert.deepEqual(nextSortOnHeader<ArtistSortKey>({ key: 'count', dir: 'desc' }, 'count'), { key: 'count', dir: 'asc' })
+})
+
 test('nextSortOnHeader starts a new key ascending, except dates and years', () => {
   const next = (clicked: TrackSortKey): Sort<TrackSortKey> => nextSortOnHeader({ key: 'title', dir: 'desc' }, clicked)
   for (const key of ['manual', 'artist', 'album', 'duration'] as const) {

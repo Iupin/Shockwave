@@ -3,7 +3,7 @@ import type { Playlist, Track } from '../../../shared/types'
 import type { TrackActions } from '../components/TrackTable'
 import { Icons } from '../icons'
 import { coverUrl, isUnknownArtist, songCount } from '../lib/format'
-import { albumsOf, sortAlbums, sortTracks } from '../sorting'
+import { albumsOf, orderedForPlay, sortAlbums, sortTracks } from '../sorting'
 import { AlbumCard } from './AlbumsView'
 import type { View } from './view'
 
@@ -29,6 +29,10 @@ export function HomeView({
     () => sortAlbums(albumsOf(tracks), { key: 'addedAt', dir: 'desc' }).slice(0, ROW_LIMIT),
     [tracks]
   )
+  const playRecent = (track: Track): void => {
+    const { queue, index } = orderedForPlay(recentTracks, track.id)
+    playList(queue, index)
+  }
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   return (
@@ -47,7 +51,7 @@ export function HomeView({
             <button
               key={track.id}
               className="card"
-              onClick={() => playList(tracks, tracks.indexOf(track))}
+              onClick={() => playRecent(track)}
               onContextMenu={(event) => onMenu(event, track.id)}
             >
               <div className="cover-lg">

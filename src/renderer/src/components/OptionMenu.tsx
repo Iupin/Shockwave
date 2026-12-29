@@ -108,6 +108,8 @@ export function OptionMenu<V extends string | null>({
         onKeyDown={(event) => {
           if (place || event.key !== 'ArrowDown') return
           event.preventDefault()
+          // Opening attaches the menu's own key listener in time to receive this same event.
+          event.stopPropagation()
           open()
         }}
       >

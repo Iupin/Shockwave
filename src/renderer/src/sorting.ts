@@ -206,7 +206,8 @@ export function matchGenre(genres: string[], wanted: string | null): string | nu
 
 export function nextSortOnHeader<K extends string>(current: Sort<K>, clicked: K): Sort<K> {
   if (current.key === clicked) return { key: clicked, dir: current.dir === 'asc' ? 'desc' : 'asc' }
-  return { key: clicked, dir: clicked === 'addedAt' || clicked === 'year' ? 'desc' : 'asc' }
+  const startsDesc = clicked === 'addedAt' || clicked === 'year' || clicked === 'count'
+  return { key: clicked, dir: startsDesc ? 'desc' : 'asc' }
 }
 
 function sortStorageKey(viewKey: string): string {

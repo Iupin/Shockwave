@@ -318,7 +318,13 @@ export default function App(): JSX.Element {
             {view.kind === 'artists' && <ArtistsView tracks={state.tracks} goTo={goTo} />}
 
             {view.kind === 'playlist' && playlistView && (
-              <PlaylistView playlist={playlistView} tracks={state.tracks} goTo={goTo} actions={actions} />
+              <PlaylistView
+                key={playlistView.id}
+                playlist={playlistView}
+                tracks={state.tracks}
+                goTo={goTo}
+                actions={actions}
+              />
             )}
 
             {view.kind === 'album' && (
