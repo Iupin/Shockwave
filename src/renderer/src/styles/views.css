@@ -257,6 +257,7 @@
 }
 
 .track-table td {
+  /* useRowWindow.ts relies on this row height. */
   height: 60px;
   padding: 0 12px;
 }
