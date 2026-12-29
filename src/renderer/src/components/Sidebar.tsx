@@ -1,8 +1,15 @@
 import { useState } from 'react'
 import type { Playlist } from '../../../shared/types'
 import { Icons } from '../icons'
-import type { View } from '../views/view'
+import { sectionOf, type Section, type View } from '../views/view'
 import { Modal } from './Modal'
+
+const sections: { kind: Exclude<Section, 'playlist'>; label: string; Icon: () => JSX.Element }[] = [
+  { kind: 'home', label: 'Home', Icon: Icons.Home },
+  { kind: 'songs', label: 'Songs', Icon: Icons.Note },
+  { kind: 'albums', label: 'Albums', Icon: Icons.Album },
+  { kind: 'artists', label: 'Artists', Icon: Icons.Artist }
+]
 
 export function Sidebar({
   view,
@@ -15,31 +22,23 @@ export function Sidebar({
   goTo: (next: View) => void
   onCreate: () => void
 }): JSX.Element {
+  const section = sectionOf(view)
   return (
     <aside className="sidebar glass">
       <div className="brand">
         <Icons.Logo />
         Shockwave
       </div>
-      <button
-        className={`nav-btn ${view.kind === 'home' ? 'active' : ''}`}
-        onClick={() => goTo({ kind: 'home' })}
-      >
-        <Icons.Home /> Home
-      </button>
-      <button
-        className={`nav-btn ${view.kind === 'search' ? 'active' : ''}`}
-        onClick={() => goTo({ kind: 'search' })}
-      >
-        <Icons.Search /> Search
-      </button>
-      <button
-        className={`nav-btn ${view.kind === 'library' ? 'active' : ''}`}
-        onClick={() => goTo({ kind: 'library' })}
-      >
-        <Icons.Library /> Your Library
-      </button>
-      <div className="library-head">
+      {sections.map(({ kind, label, Icon }) => (
+        <button
+          key={kind}
+          className={`nav-btn ${section === kind ? 'active' : ''}`}
+          onClick={() => goTo({ kind })}
+        >
+          <Icon /> {label}
+        </button>
+      ))}
+      <div className="playlist-head">
         Playlists
         <button className="icon-btn" title="Create playlist" onClick={onCreate}>
           <Icons.Plus />

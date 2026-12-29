@@ -33,7 +33,7 @@ export function PlaylistView({
               style={{ marginTop: 16 }}
               onClick={() => {
                 void window.shockwave.deletePlaylist(playlist.id)
-                goTo({ kind: 'library' })
+                goTo({ kind: 'songs' })
               }}
             >
               Delete playlist

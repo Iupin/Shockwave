@@ -8,7 +8,7 @@ import { PlayerBar } from './components/PlayerBar'
 import { SettingsModal } from './components/SettingsModal'
 import { CreatePlaylistModal, Sidebar } from './components/Sidebar'
 import { ImportUrlModal, TopBar } from './components/TopBar'
-import { TrackTable, type TrackActions } from './components/TrackTable'
+import type { TrackActions } from './components/TrackTable'
 import { Icons } from './icons'
 import { coverUrl, isUnknownAlbum, isUnknownArtist } from './lib/format'
 import { LyricsPanel } from './LyricsPanel'
@@ -16,11 +16,14 @@ import { usePlayback } from './playback/usePlayback'
 import { useSearch } from './search/useSearch'
 import { Backdrop } from './theme/Backdrop'
 import { useTheme } from './theme/useTheme'
+import { AlbumsView } from './views/AlbumsView'
 import { AlbumView } from './views/AlbumView'
+import { ArtistsView } from './views/ArtistsView'
 import { ArtistView } from './views/ArtistView'
 import { HomeView } from './views/HomeView'
 import { PlaylistView } from './views/PlaylistView'
 import { SearchView } from './views/SearchView'
+import { SongsView } from './views/SongsView'
 import type { View } from './views/view'
 
 const emptyState: AppState = {
@@ -274,7 +277,7 @@ export default function App(): JSX.Element {
         <Sidebar view={view} playlists={state.playlists} goTo={goTo} onCreate={() => setCreateOpen(true)} />
 
         <section className="main glass">
-          <div className="content">
+          <div key={historyIndex} className="content">
             {view.kind === 'home' && (
               <HomeView tracks={state.tracks} playlists={state.playlists} goTo={goTo} actions={actions} />
             )}
@@ -294,12 +297,11 @@ export default function App(): JSX.Element {
               />
             )}
 
-            {view.kind === 'library' && (
-              <>
-                <h2 className="section-title">Your Library</h2>
-                <TrackTable tracks={state.tracks} {...actions} />
-              </>
-            )}
+            {view.kind === 'songs' && <SongsView tracks={state.tracks} actions={actions} />}
+
+            {view.kind === 'albums' && <AlbumsView tracks={state.tracks} goTo={goTo} />}
+
+            {view.kind === 'artists' && <ArtistsView tracks={state.tracks} goTo={goTo} />}
 
             {view.kind === 'playlist' && playlistView && (
               <PlaylistView playlist={playlistView} tracks={state.tracks} goTo={goTo} actions={actions} />

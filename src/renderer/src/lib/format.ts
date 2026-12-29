@@ -8,6 +8,10 @@ export function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
+export function songCount(count: number): string {
+  return `${count} ${count === 1 ? 'song' : 'songs'}`
+}
+
 export function coverUrl(track?: Pick<Track, 'coverId'>): string | undefined {
   return track?.coverId ? `shockwave://cover/${track.coverId}` : undefined
 }

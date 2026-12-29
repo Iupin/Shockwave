@@ -1,8 +1,13 @@
+import { useMemo } from 'react'
 import type { Playlist, Track } from '../../../shared/types'
 import type { TrackActions } from '../components/TrackTable'
 import { Icons } from '../icons'
-import { coverUrl, isUnknownArtist } from '../lib/format'
+import { coverUrl, isUnknownArtist, songCount } from '../lib/format'
+import { albumsOf, sortAlbums, sortTracks } from '../sorting'
+import { AlbumCard } from './AlbumsView'
 import type { View } from './view'
+
+const ROW_LIMIT = 12
 
 export function HomeView({
   tracks,
@@ -16,7 +21,14 @@ export function HomeView({
   actions: TrackActions
 }): JSX.Element {
   const { playList, onMenu, onArtist } = actions
-  const homeRecent = tracks.slice(0, 12)
+  const recentTracks = useMemo(
+    () => sortTracks(tracks, { key: 'addedAt', dir: 'desc' }).slice(0, ROW_LIMIT),
+    [tracks]
+  )
+  const recentAlbums = useMemo(
+    () => sortAlbums(albumsOf(tracks), { key: 'addedAt', dir: 'desc' }).slice(0, ROW_LIMIT),
+    [tracks]
+  )
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   return (
@@ -25,21 +37,21 @@ export function HomeView({
         <h1>{greeting}</h1>
       </div>
       <h2 className="section-title">Recently added</h2>
-      {homeRecent.length === 0 ? (
+      {recentTracks.length === 0 ? (
         <p className="empty">
           Your repository is empty. Drag audio files here or import a video URL.
         </p>
       ) : (
         <div className="grid">
-          {homeRecent.map((track, index) => (
+          {recentTracks.map((track) => (
             <button
               key={track.id}
               className="card"
-              onClick={() => playList(tracks, index)}
+              onClick={() => playList(tracks, tracks.indexOf(track))}
               onContextMenu={(event) => onMenu(event, track.id)}
             >
               <div className="cover-lg">
-                {coverUrl(track) ? <img src={coverUrl(track)} alt="" /> : <Icons.Note />}
+                {coverUrl(track) ? <img src={coverUrl(track)} alt="" loading="lazy" /> : <Icons.Note />}
                 <span className="play-fab">
                   <Icons.Play />
                 </span>
@@ -62,6 +74,21 @@ export function HomeView({
           ))}
         </div>
       )}
+      {recentAlbums.length > 0 && (
+        <>
+          <div className="section-head">
+            <h2 className="section-title">Albums</h2>
+            <button className="show-all" onClick={() => goTo({ kind: 'albums' })}>
+              Show all
+            </button>
+          </div>
+          <div className="grid">
+            {recentAlbums.map((entry) => (
+              <AlbumCard key={JSON.stringify([entry.artist, entry.album])} entry={entry} goTo={goTo} />
+            ))}
+          </div>
+        </>
+      )}
       <h2 className="section-title">Playlists</h2>
       <div className="grid">
         {playlists.map((playlist) => (
@@ -74,7 +101,7 @@ export function HomeView({
               {playlist.system === 'liked' ? <Icons.Heart filled /> : <Icons.Playlist />}
             </div>
             <h3>{playlist.name}</h3>
-            <p>{playlist.trackIds.length} songs</p>
+            <p>{songCount(playlist.trackIds.length)}</p>
           </button>
         ))}
       </div>

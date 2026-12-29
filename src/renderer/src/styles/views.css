@@ -22,6 +22,24 @@
   letter-spacing: -0.02em;
 }
 
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.show-all {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.show-all:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 .empty {
   padding: 40px 0;
   color: var(--muted);
@@ -29,11 +47,12 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 12px;
 }
 
 .grid + .section-title,
+.grid + .section-head,
 .empty + .section-title,
 .grid + .track-table,
 .grid + .youtube-list {
@@ -101,6 +120,18 @@
 .card .album-link:hover,
 .track-table .album-link:hover {
   color: var(--text);
+}
+
+.artist-card {
+  align-items: center;
+}
+
+.artist-card .cover-lg {
+  border-radius: 50%;
+}
+
+.artist-card p {
+  align-self: center;
 }
 
 .play-fab {
@@ -311,11 +342,10 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   margin: 4px 0 8px;
-  padding-bottom: 0.08em;
   overflow: hidden;
   overflow-wrap: anywhere;
   font-size: clamp(34px, 4.4vw, 56px);
-  line-height: 1.05;
+  line-height: 1.16;
   letter-spacing: -0.04em;
 }
 
