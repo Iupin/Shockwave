@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import type { AppState, ImportProgress, Playlist, Track, YoutubeHit } from '../../shared/types'
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
+import type { AppState, ImportProgress, Track } from '../../shared/types'
 import { Changelog } from './Changelog'
 import { ConfirmDelete } from './components/ConfirmDelete'
 import { ContextMenu, menuAt, type MenuTarget } from './components/ContextMenu'
@@ -13,6 +13,7 @@ import { Icons } from './icons'
 import { coverUrl, isUnknownAlbum, isUnknownArtist } from './lib/format'
 import { LyricsPanel } from './LyricsPanel'
 import { usePlayback } from './playback/usePlayback'
+import { useSearch } from './search/useSearch'
 import { AlbumView } from './views/AlbumView'
 import { ArtistView } from './views/ArtistView'
 import { HomeView } from './views/HomeView'
@@ -37,13 +38,6 @@ export default function App(): JSX.Element {
   const [view, setView] = useState<View>({ kind: 'home' })
   const [history, setHistory] = useState<View[]>([{ kind: 'home' }])
   const [historyIndex, setHistoryIndex] = useState(0)
-  const [query, setQuery] = useState('')
-  const [searchTracks, setSearchTracks] = useState<Track[]>([])
-  const [searchPlaylists, setSearchPlaylists] = useState<Playlist[]>([])
-  const [youtubeHits, setYoutubeHits] = useState<YoutubeHit[]>([])
-  const [youtubeState, setYoutubeState] = useState<'idle' | 'loading' | 'missing'>('idle')
-  const [youtubeAttempt, setYoutubeAttempt] = useState(0)
-  const [downloadingYoutube, setDownloadingYoutube] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [urlOpen, setUrlOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
@@ -53,11 +47,6 @@ export default function App(): JSX.Element {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [lyricsOpen, setLyricsOpen] = useState(false)
   const [pendingEdit, setPendingEdit] = useState<Track | null>(null)
-  const queryRef = useRef('')
-  const downloadYoutubeOnResult = useRef(false)
-  const youtubeRequest = useRef(0)
-  const downloadYoutubeRef = useRef<(hit: YoutubeHit) => void>(() => {})
-  queryRef.current = query
 
   const playback = usePlayback(state.settings, state.tracks)
   const { current, playList } = playback
@@ -126,85 +115,17 @@ export default function App(): JSX.Element {
     }
   }, [])
 
-  const downloadYoutube = (hit: YoutubeHit): void => {
-    if (downloadingYoutube) return
-    setDownloadingYoutube(true)
-    setImportProgress({ stage: 'start', message: `Downloading ${hit.title}…` })
-    void window.shockwave
-      .importUrl(hit.url)
-      .then(() => setImportProgress(null))
-      .catch(() => {})
-      .finally(() => setDownloadingYoutube(false))
-  }
-  downloadYoutubeRef.current = downloadYoutube
-
-  useEffect(() => {
-    downloadYoutubeOnResult.current = false
-  }, [query])
-
-  useEffect(() => {
-    if (view.kind !== 'search') return
-    let cancelled = false
-    const handle = window.setTimeout(() => {
-      void window.shockwave.search(query).then((results) => {
-        if (cancelled || queryRef.current !== query) return
-        setSearchTracks(results.tracks)
-        setSearchPlaylists(results.playlists)
-        if (query.trim() && results.tracks.length === 0) return
-        setYoutubeHits([])
-        setYoutubeState('idle')
-      })
-    }, 120)
-    return () => {
-      cancelled = true
-      window.clearTimeout(handle)
-    }
-  }, [query, view.kind, state.tracks, state.playlists])
-
-  useEffect(() => {
-    if (view.kind !== 'search') return
-    const requested = query.trim()
-    if (requested.length < 2) {
-      setYoutubeHits([])
-      setYoutubeState('idle')
-      return
-    }
-    const requestId = ++youtubeRequest.current
-    setYoutubeHits([])
-    setYoutubeState('loading')
-    const handle = window.setTimeout(() => {
-      void window.shockwave.search(requested).then((results) => {
-        if (youtubeRequest.current !== requestId) return
-        setSearchTracks(results.tracks)
-        setSearchPlaylists(results.playlists)
-        if (results.tracks.length > 0) {
-          setYoutubeHits([])
-          setYoutubeState('idle')
-          return
-        }
-        void window.shockwave
-          .searchYoutube(requested)
-          .then((hits) => {
-            if (youtubeRequest.current !== requestId) return
-            setYoutubeHits(hits)
-            setYoutubeState(hits.length > 0 ? 'idle' : 'missing')
-            if (hits[0] && downloadYoutubeOnResult.current) {
-              downloadYoutubeOnResult.current = false
-              downloadYoutubeRef.current(hits[0])
-            }
-          })
-          .catch(() => {
-            if (youtubeRequest.current !== requestId) return
-            setYoutubeHits([])
-            setYoutubeState('missing')
-          })
-      })
-    }, 280)
-    return () => {
-      window.clearTimeout(handle)
-      if (youtubeRequest.current === requestId) youtubeRequest.current += 1
-    }
-  }, [query, view.kind, youtubeAttempt])
+  const {
+    query,
+    setQuery,
+    searchTracks,
+    searchPlaylists,
+    youtubeHits,
+    youtubeState,
+    downloadingYoutube,
+    downloadYoutube,
+    onSearchEnter
+  } = useSearch(view.kind, state.tracks, state.playlists, setImportProgress)
 
   const updateSettings = (patch: Partial<AppState['settings']>): void => {
     const settings = { ...state.settings, ...patch }
@@ -307,16 +228,6 @@ export default function App(): JSX.Element {
 
   const openSearch = (): void => {
     if (view.kind !== 'search') goTo({ kind: 'search' })
-  }
-
-  const onSearchEnter = (): void => {
-    if (searchTracks.length > 0) return
-    if (youtubeHits[0] && youtubeState !== 'loading') {
-      downloadYoutube(youtubeHits[0])
-      return
-    }
-    downloadYoutubeOnResult.current = true
-    setYoutubeAttempt((attempt) => attempt + 1)
   }
 
   const actions: TrackActions = {
