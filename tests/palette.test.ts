@@ -112,3 +112,19 @@ test('transparent pixels are ignored', () => {
   assertReadable(palette)
   assert.deepEqual(extractPalette(solid(255, 0, 0, 64, 127)), NEUTRAL_PALETTE)
 })
+
+test('rgb(15,10,70) gives an accent that text is readable on', () => {
+  assertReadable(extractPalette(solid(15, 10, 70, 1)))
+})
+
+test('every solid cover gives a readable accent and accent text', () => {
+  for (let r = 0; r <= 255; r += 15) {
+    for (let g = 0; g <= 255; g += 15) {
+      for (let b = 0; b <= 255; b += 15) {
+        const { tint, accent, accentText } = extractPalette(solid(r, g, b, 1))
+        assertRatio(accentText, accent, 4.5, `accentText for cover ${r} ${g} ${b}`)
+        assertRatio(accent, panelColor(tint), 4.5, `accent for cover ${r} ${g} ${b}`)
+      }
+    }
+  }
+})

@@ -145,11 +145,12 @@ export function extractPalette(pixels: Uint8ClampedArray): Palette {
   const panel = panelColor(tint)
 
   const candidate = pickAccent(buckets.values(), sum.count)
-  const accent = ensureContrast(
+  const panelSafe = ensureContrast(
     hslToRgb({ h: candidate.h, s: Math.max(candidate.s, 0.45), l: clamp(candidate.l, 0.5, 0.75) }),
     panel,
     4.5
   )
+  const accent = contrastRatio(WHITE, panelSafe) >= 4.5 ? panelSafe : ensureContrast(panelSafe, INK, 4.5)
 
   return {
     tint,
