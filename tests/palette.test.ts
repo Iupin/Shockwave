@@ -128,3 +128,25 @@ test('every solid cover gives a readable accent and accent text', () => {
     }
   }
 })
+
+function spread({ r, g, b }: Rgb): number {
+  return Math.max(r, g, b) - Math.min(r, g, b)
+}
+
+for (const [r, g, b] of [[254, 255, 255], [254, 254, 252], [0, 0, 3]] as const) {
+  test(`a nearly colourless rgb(${r},${g},${b}) cover gives a neutral tint`, () => {
+    const palette = extractPalette(solid(r, g, b))
+    assert.ok(spread(palette.tint) <= 12, `tint is ${toCss(palette.tint)}`)
+    assertReadable(palette)
+  })
+}
+
+test('a saturated cover keeps a coloured tint', () => {
+  const { tint } = extractPalette(solid(200, 30, 40))
+  assert.ok(spread(tint) >= 40, `tint is ${toCss(tint)}`)
+})
+
+test('a trailing partial pixel is ignored', () => {
+  const palette = extractPalette(new Uint8ClampedArray([200, 30, 40, 255, 90]))
+  assert.deepEqual(palette, extractPalette(solid(200, 30, 40, 1)))
+})

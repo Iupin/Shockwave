@@ -117,10 +117,24 @@ function pickAccent(buckets: Iterable<Bucket>, total: number): Hsl {
   return best
 }
 
+function addPixel(bucket: Bucket, r: number, g: number, b: number): void {
+  bucket.r += r
+  bucket.g += g
+  bucket.b += b
+  bucket.count += 1
+}
+
+// HSL saturation blows up near black and white, so it is capped by the actual channel spread.
+function tintFrom(average: Rgb): Rgb {
+  const { h, s, l } = rgbToHsl(average)
+  const chroma = Math.max(average.r, average.g, average.b) - Math.min(average.r, average.g, average.b)
+  return hslToRgb({ h, s: Math.min(s, (chroma / 255) * 2, 0.6), l: clamp(l, 0.12, 0.32) })
+}
+
 export function extractPalette(pixels: Uint8ClampedArray): Palette {
   const buckets = new Map<number, Bucket>()
   const sum: Bucket = { r: 0, g: 0, b: 0, count: 0 }
-  for (let i = 0; i < pixels.length; i += 4) {
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
     if (pixels[i + 3] < 128) continue
     const r = pixels[i]
     const g = pixels[i + 1]
@@ -131,17 +145,12 @@ export function extractPalette(pixels: Uint8ClampedArray): Palette {
       bucket = { r: 0, g: 0, b: 0, count: 0 }
       buckets.set(key, bucket)
     }
-    for (const target of [bucket, sum]) {
-      target.r += r
-      target.g += g
-      target.b += b
-      target.count += 1
-    }
+    addPixel(bucket, r, g, b)
+    addPixel(sum, r, g, b)
   }
   if (sum.count === 0) return NEUTRAL_PALETTE
 
-  const average = rgbToHsl({ r: sum.r / sum.count, g: sum.g / sum.count, b: sum.b / sum.count })
-  const tint = hslToRgb({ h: average.h, s: Math.min(average.s, 0.6), l: clamp(average.l, 0.12, 0.32) })
+  const tint = tintFrom({ r: sum.r / sum.count, g: sum.g / sum.count, b: sum.b / sum.count })
   const panel = panelColor(tint)
 
   const candidate = pickAccent(buckets.values(), sum.count)
