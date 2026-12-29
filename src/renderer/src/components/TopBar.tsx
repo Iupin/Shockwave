@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ImportProgress } from '../../../shared/types'
 import { Icons } from '../icons'
 import { UpdateButton } from '../UpdateButton'
+import { Modal } from './Modal'
 
 export function TopBar({
   canGoBack,
@@ -31,12 +32,12 @@ export function TopBar({
   repositoryPath: string
 }): JSX.Element {
   return (
-    <div className="topbar">
+    <header className="topbar glass">
       <div className="history">
-        <button className="round" onClick={back} disabled={!canGoBack}>
+        <button className="round" title="Back" onClick={back} disabled={!canGoBack}>
           <Icons.ChevronLeft />
         </button>
-        <button className="round" onClick={forward} disabled={!canGoForward}>
+        <button className="round" title="Forward" onClick={forward} disabled={!canGoForward}>
           <Icons.ChevronRight />
         </button>
       </div>
@@ -64,10 +65,10 @@ export function TopBar({
         <Icons.Gear />
       </button>
       <UpdateButton version={appVersion} />
-      <button className="repo-chip" onClick={() => void window.shockwave.openRepository()}>
+      <button className="repo-chip" title={repositoryPath} onClick={() => void window.shockwave.openRepository()}>
         {repositoryPath}
       </button>
-    </div>
+    </header>
   )
 }
 
@@ -85,46 +86,44 @@ export function ImportUrlModal({
   const [urlValue, setUrlValue] = useState('')
   if (!open) return null
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal" onClick={(event) => event.stopPropagation()}>
-        <h2>Import from URL</h2>
-        <p>
-          Paste a video or audio link. Shockwave saves the best available audio, and if the
-          video is a song it looks up the official title, artist, and artwork.
-        </p>
-        <input
-          autoFocus
-          placeholder="https://"
-          value={urlValue}
-          onChange={(event) => setUrlValue(event.target.value)}
-        />
-        {importProgress && (
-          <div className="progress">
-            {importProgress.message}
-            {importProgress.percent != null ? ` ${Math.round(importProgress.percent)}%` : ''}
-          </div>
-        )}
-        <div className="modal-actions">
-          <button className="ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="primary"
-            onClick={async () => {
-              try {
-                await window.shockwave.importUrl(urlValue)
-                setUrlValue('')
-                onClose()
-                onImported()
-              } catch {
-                /* progress event already carries the error */
-              }
-            }}
-          >
-            Import
-          </button>
+    <Modal onClose={onClose}>
+      <h2>Import from URL</h2>
+      <p>
+        Paste a video or audio link. Shockwave saves the best available audio, and if the
+        video is a song it looks up the official title, artist, and artwork.
+      </p>
+      <input
+        autoFocus
+        placeholder="https://"
+        value={urlValue}
+        onChange={(event) => setUrlValue(event.target.value)}
+      />
+      {importProgress && (
+        <div className="progress">
+          {importProgress.message}
+          {importProgress.percent != null ? ` ${Math.round(importProgress.percent)}%` : ''}
         </div>
+      )}
+      <div className="modal-actions">
+        <button className="ghost" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          className="primary"
+          onClick={async () => {
+            try {
+              await window.shockwave.importUrl(urlValue)
+              setUrlValue('')
+              onClose()
+              onImported()
+            } catch {
+              /* progress event already carries the error */
+            }
+          }}
+        >
+          Import
+        </button>
       </div>
-    </div>
+    </Modal>
   )
 }

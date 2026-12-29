@@ -156,9 +156,9 @@ function createWindow(): void {
     icon: appIcon(),
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: '#000000',
+      color: '#00000000',
       symbolColor: '#ffffff',
-      height: 40
+      height: 64
     },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

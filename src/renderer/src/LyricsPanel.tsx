@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Lyrics, Track } from '../../shared/types'
+import { Backdrop } from './theme/Backdrop'
 
 function activeLine(lyrics: Lyrics, elapsed: number): number {
   if (!lyrics.synced) return -1
@@ -14,11 +15,13 @@ function activeLine(lyrics: Lyrics, elapsed: number): number {
 export function LyricsPanel({
   track,
   cover,
+  backdropId,
   elapsed,
   onClose
 }: {
   track: Track
   cover?: string
+  backdropId?: string
   elapsed: number
   onClose: () => void
 }): JSX.Element {
@@ -63,10 +66,7 @@ export function LyricsPanel({
 
   return (
     <div className="lyrics-back">
-      <div className="lyrics-bg" aria-hidden="true">
-        {cover ? <img className="lyrics-bg-art" src={cover} alt="" /> : <div className="lyrics-bg-fallback" />}
-        <div className="lyrics-bg-shade" />
-      </div>
+      <Backdrop coverId={backdropId} />
       <div className="lyrics-stage">
         <div className="lyrics-top">
           <button className="lyrics-close" onClick={onClose} title="Close lyrics">

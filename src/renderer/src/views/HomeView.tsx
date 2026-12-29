@@ -62,9 +62,7 @@ export function HomeView({
           ))}
         </div>
       )}
-      <h2 className="section-title" style={{ marginTop: 32 }}>
-        Playlists
-      </h2>
+      <h2 className="section-title">Playlists</h2>
       <div className="grid">
         {playlists.map((playlist) => (
           <button

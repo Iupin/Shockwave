@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ChangelogPayload, ReleaseNotes } from '../../shared/types'
+import { Modal } from './components/Modal'
 import { LogoMark } from './LogoMark'
 
 function inlinePieces(text: string): Array<string | JSX.Element> {
@@ -56,37 +57,35 @@ export function Changelog(): JSX.Element | null {
   if (!payload) return null
 
   return (
-    <div className="modal-back changelog-back">
-      <div className="modal changelog-modal">
-        <div className="changelog-head">
-          <LogoMark size={48} fill={100} active />
-          <div>
-            <p className="changelog-kicker">What’s new</p>
-            <h2>
-              v{payload.fromVersion} → v{payload.toVersion}
-            </h2>
-          </div>
-        </div>
-        <div className="changelog-scroll">
-          {payload.releases.map((release) => (
-            <Notes key={release.version} release={release} />
-          ))}
-        </div>
-        <div className="modal-actions">
-          <a className="ghost" href={payload.releases[0]?.url} target="_blank" rel="noreferrer">
-            View on GitHub
-          </a>
-          <button
-            className="primary"
-            onClick={() => {
-              void window.shockwave.dismissChangelog()
-              setPayload(null)
-            }}
-          >
-            Got it
-          </button>
+    <Modal className="changelog-modal" backClassName="changelog-back">
+      <div className="changelog-head">
+        <LogoMark size={48} fill={100} active />
+        <div>
+          <p className="changelog-kicker">What’s new</p>
+          <h2>
+            v{payload.fromVersion} → v{payload.toVersion}
+          </h2>
         </div>
       </div>
-    </div>
+      <div className="changelog-scroll">
+        {payload.releases.map((release) => (
+          <Notes key={release.version} release={release} />
+        ))}
+      </div>
+      <div className="modal-actions">
+        <a className="ghost" href={payload.releases[0]?.url} target="_blank" rel="noreferrer">
+          View on GitHub
+        </a>
+        <button
+          className="primary"
+          onClick={() => {
+            void window.shockwave.dismissChangelog()
+            setPayload(null)
+          }}
+        >
+          Got it
+        </button>
+      </div>
+    </Modal>
   )
 }

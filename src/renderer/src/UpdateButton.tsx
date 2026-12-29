@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { UpdateStatus } from '../../shared/types'
+import { Modal } from './components/Modal'
 import { LogoMark } from './LogoMark'
 
 const idleStatus: UpdateStatus = {
@@ -71,45 +72,43 @@ export function UpdateButton({ version }: { version: string }): JSX.Element {
       </div>
 
       {open && (
-        <div className="modal-back" onClick={() => setOpen(false)}>
-          <div className="modal update-modal" onClick={(event) => event.stopPropagation()}>
-            <h2>Shockwave update</h2>
-            <p>
-              {status.availableVersion
-                ? `v${shownVersion} → v${status.availableVersion}`
-                : status.message || 'Preparing update'}
-            </p>
-            <div className="update-hero">
-              <LogoMark
-                size={96}
-                fill={fill}
-                active={hot}
-                checking={status.phase === 'checking'}
-              />
-            </div>
-            <div className="update-track">
-              <div className="update-track-fill" style={{ width: `${fill}%` }} />
-            </div>
-            <div className="update-meta">
-              <span>{Math.round(fill)}%</span>
-              <span>
-                {status.phase === 'downloading' && status.transferred
-                  ? `${formatBytes(status.transferred)} / ${formatBytes(status.total)}`
-                  : status.message}
-              </span>
-            </div>
-            <div className="modal-actions">
-              <button className="ghost" onClick={() => setOpen(false)}>
-                Hide
-              </button>
-              {status.phase === 'ready' && (
-                <button className="primary" onClick={() => window.shockwave.installUpdate()}>
-                  Restart and install
-                </button>
-              )}
-            </div>
+        <Modal className="update-modal" onClose={() => setOpen(false)}>
+          <h2>Shockwave update</h2>
+          <p>
+            {status.availableVersion
+              ? `v${shownVersion} → v${status.availableVersion}`
+              : status.message || 'Preparing update'}
+          </p>
+          <div className="update-hero">
+            <LogoMark
+              size={96}
+              fill={fill}
+              active={hot}
+              checking={status.phase === 'checking'}
+            />
           </div>
-        </div>
+          <div className="update-track">
+            <div className="update-track-fill" style={{ width: `${fill}%` }} />
+          </div>
+          <div className="update-meta">
+            <span>{Math.round(fill)}%</span>
+            <span>
+              {status.phase === 'downloading' && status.transferred
+                ? `${formatBytes(status.transferred)} / ${formatBytes(status.total)}`
+                : status.message}
+            </span>
+          </div>
+          <div className="modal-actions">
+            <button className="ghost" onClick={() => setOpen(false)}>
+              Hide
+            </button>
+            {status.phase === 'ready' && (
+              <button className="primary" onClick={() => window.shockwave.installUpdate()}>
+                Restart and install
+              </button>
+            )}
+          </div>
+        </Modal>
       )}
     </>
   )

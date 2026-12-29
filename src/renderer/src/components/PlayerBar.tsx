@@ -1,9 +1,15 @@
+import type { CSSProperties } from 'react'
 import type { AppSettings, RepeatMode } from '../../../shared/types'
 import { Icons } from '../icons'
 import { coverUrl, formatTime, isUnknownAlbum, isUnknownArtist } from '../lib/format'
 import type { Playback } from '../playback/usePlayback'
 import { SyncButton } from '../SyncButton'
 import type { TrackActions } from './TrackTable'
+
+function sliderFill(value: number, max: number): CSSProperties {
+  const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0
+  return { '--ratio': ratio } as CSSProperties
+}
 
 export function PlayerBar({
   playback,
@@ -30,13 +36,14 @@ export function PlayerBar({
 }): JSX.Element {
   const { current, playing, elapsed, duration } = playback
   const { likedSet, onLike, onAlbum, onArtist } = actions
+  const length = Number.isFinite(duration) && duration > 0 ? duration : current?.duration || 0
   return (
-    <footer className={lyricsOpen ? 'player over-lyrics' : 'player'}>
+    <footer className={lyricsOpen ? 'player glass over-lyrics' : 'player glass'}>
       <div className="now">
         <div className="cover-sm">
           {coverUrl(current) ? <img src={coverUrl(current)} alt="" /> : <Icons.Note />}
         </div>
-        <div>
+        <div className="now-text">
           <strong>{current?.title ?? 'Nothing playing'}</strong>
           {current && !isUnknownArtist(current.artist) ? (
             <button className="album-link" onClick={() => onArtist(current)}>
@@ -53,7 +60,7 @@ export function PlayerBar({
         </div>
         {current && (
           <button
-            className={`heart ${likedSet.has(current.id) ? 'liked' : ''}`}
+            className={`player-icon heart ${likedSet.has(current.id) ? 'liked' : ''}`}
             onClick={() => onLike(current.id)}
           >
             <Icons.Heart filled={likedSet.has(current.id)} />
@@ -109,16 +116,15 @@ export function PlayerBar({
           <input
             type="range"
             min={0}
-            max={Number.isFinite(duration) && duration > 0 ? duration : current?.duration || 0}
+            max={length}
             step={0.1}
             value={elapsed}
+            style={sliderFill(elapsed, length)}
             onPointerDown={playback.beginSeek}
             onPointerUp={playback.endSeek}
             onChange={(event) => playback.seek(Number(event.target.value))}
           />
-          <span className="time">
-            {formatTime(Number.isFinite(duration) && duration > 0 ? duration : current?.duration || 0)}
-          </span>
+          <span className="time">{formatTime(length)}</span>
         </div>
       </div>
       <div className="volume-wrap">
@@ -136,6 +142,7 @@ export function PlayerBar({
             max={1}
             step={0.01}
             value={settings.volume}
+            style={sliderFill(settings.volume, 1)}
             onChange={(event) => updateSettings({ volume: Number(event.target.value) })}
           />
         </div>

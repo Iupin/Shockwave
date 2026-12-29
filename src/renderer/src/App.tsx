@@ -188,41 +188,47 @@ export default function App(): JSX.Element {
 
   if (booting) {
     return (
-      <div className="setup">
-        <div className="setup-card">
-          <Icons.Logo />
-          <h1>Shockwave</h1>
-          <p>Opening your library…</p>
+      <>
+        <Backdrop coverId={theme.coverId} />
+        <div className="setup">
+          <div className="setup-card glass">
+            <Icons.Logo />
+            <h1>Shockwave</h1>
+            <p>Opening your library…</p>
+          </div>
         </div>
-      </div>
+      </>
     )
   }
 
   if (!state.repositoryPath) {
     return (
-      <div className="setup">
-        <Changelog />
-        <div className="setup-card">
-          <Icons.Logo />
-          <h1>Shockwave</h1>
-          <p>
-            Choose a repository folder on this PC. Shockwave will keep your music, playlists, and
-            settings there, and the search bar will look through that folder.
-          </p>
-          <ul>
-            <li>Music files live in a music folder inside the repository</li>
-            <li>Playlists and library metadata are stored next to your files</li>
-            <li>You can drag audio in later, or import audio from a video URL</li>
-          </ul>
-          <button className="primary" onClick={() => void window.shockwave.chooseRepository().then(setState)}>
-            Choose repository
-          </button>
-          <button className="ghost" style={{ marginLeft: 8 }} onClick={() => setSettingsOpen(true)}>
-            Settings
-          </button>
+      <>
+        <Backdrop coverId={theme.coverId} />
+        <div className="setup">
+          <Changelog />
+          <div className="setup-card glass">
+            <Icons.Logo />
+            <h1>Shockwave</h1>
+            <p>
+              Choose a repository folder on this PC. Shockwave will keep your music, playlists, and
+              settings there, and the search bar will look through that folder.
+            </p>
+            <ul>
+              <li>Music files live in a music folder inside the repository</li>
+              <li>Playlists and library metadata are stored next to your files</li>
+              <li>You can drag audio in later, or import audio from a video URL</li>
+            </ul>
+            <button className="primary" onClick={() => void window.shockwave.chooseRepository().then(setState)}>
+              Choose repository
+            </button>
+            <button className="ghost" style={{ marginLeft: 8 }} onClick={() => setSettingsOpen(true)}>
+              Settings
+            </button>
+          </div>
+          {settingsModal}
         </div>
-        {settingsModal}
-      </div>
+      </>
     )
   }
 
@@ -250,65 +256,62 @@ export default function App(): JSX.Element {
       <Backdrop coverId={theme.coverId} />
       <div className="app" onClick={() => setMenu(null)}>
         <Changelog />
-        <div className="drag-region">SHOCKWAVE</div>
-        <div className="shell">
-          <Sidebar view={view} playlists={state.playlists} goTo={goTo} onCreate={() => setCreateOpen(true)} />
+        <TopBar
+          canGoBack={historyIndex > 0}
+          canGoForward={historyIndex < history.length - 1}
+          back={back}
+          forward={forward}
+          query={query}
+          setQuery={setQuery}
+          openSearch={openSearch}
+          onSearchEnter={onSearchEnter}
+          onImportUrl={() => setUrlOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
+          appVersion={state.appVersion}
+          repositoryPath={state.repositoryPath}
+        />
 
-          <section className="main">
-            <TopBar
-              canGoBack={historyIndex > 0}
-              canGoForward={historyIndex < history.length - 1}
-              back={back}
-              forward={forward}
-              query={query}
-              setQuery={setQuery}
-              openSearch={openSearch}
-              onSearchEnter={onSearchEnter}
-              onImportUrl={() => setUrlOpen(true)}
-              onSettings={() => setSettingsOpen(true)}
-              appVersion={state.appVersion}
-              repositoryPath={state.repositoryPath}
-            />
+        <Sidebar view={view} playlists={state.playlists} goTo={goTo} onCreate={() => setCreateOpen(true)} />
 
-            <div className="content">
-              {view.kind === 'home' && (
-                <HomeView tracks={state.tracks} playlists={state.playlists} goTo={goTo} actions={actions} />
-              )}
+        <section className="main glass">
+          <div className="content">
+            {view.kind === 'home' && (
+              <HomeView tracks={state.tracks} playlists={state.playlists} goTo={goTo} actions={actions} />
+            )}
 
-              {view.kind === 'search' && (
-                <SearchView
-                  query={query}
-                  searchTracks={searchTracks}
-                  searchPlaylists={searchPlaylists}
-                  youtubeState={youtubeState}
-                  youtubeHits={youtubeHits}
-                  downloadingYoutube={downloadingYoutube}
-                  importProgress={importProgress}
-                  onDownload={downloadYoutube}
-                  goTo={goTo}
-                  actions={actions}
-                />
-              )}
+            {view.kind === 'search' && (
+              <SearchView
+                query={query}
+                searchTracks={searchTracks}
+                searchPlaylists={searchPlaylists}
+                youtubeState={youtubeState}
+                youtubeHits={youtubeHits}
+                downloadingYoutube={downloadingYoutube}
+                importProgress={importProgress}
+                onDownload={downloadYoutube}
+                goTo={goTo}
+                actions={actions}
+              />
+            )}
 
-              {view.kind === 'library' && (
-                <>
-                  <h2 className="section-title">Your Library</h2>
-                  <TrackTable tracks={state.tracks} {...actions} />
-                </>
-              )}
+            {view.kind === 'library' && (
+              <>
+                <h2 className="section-title">Your Library</h2>
+                <TrackTable tracks={state.tracks} {...actions} />
+              </>
+            )}
 
-              {view.kind === 'playlist' && playlistView && (
-                <PlaylistView playlist={playlistView} tracks={state.tracks} goTo={goTo} actions={actions} />
-              )}
+            {view.kind === 'playlist' && playlistView && (
+              <PlaylistView playlist={playlistView} tracks={state.tracks} goTo={goTo} actions={actions} />
+            )}
 
-              {view.kind === 'album' && (
-                <AlbumView artist={view.artist} album={view.album} tracks={state.tracks} goTo={goTo} actions={actions} />
-              )}
+            {view.kind === 'album' && (
+              <AlbumView artist={view.artist} album={view.album} tracks={state.tracks} goTo={goTo} actions={actions} />
+            )}
 
-              {view.kind === 'artist' && <ArtistView artist={view.artist} tracks={state.tracks} actions={actions} />}
-            </div>
-          </section>
-        </div>
+            {view.kind === 'artist' && <ArtistView artist={view.artist} tracks={state.tracks} actions={actions} />}
+          </div>
+        </section>
 
         <PlayerBar
           playback={playback}
@@ -326,7 +329,13 @@ export default function App(): JSX.Element {
         {dragging && <div className="drop-overlay">Drop audio into your repository</div>}
 
         {lyricsOpen && current && (
-          <LyricsPanel track={current} cover={coverUrl(current)} elapsed={playback.elapsed} onClose={() => setLyricsOpen(false)} />
+          <LyricsPanel
+            track={current}
+            cover={coverUrl(current)}
+            backdropId={theme.coverId}
+            elapsed={playback.elapsed}
+            onClose={() => setLyricsOpen(false)}
+          />
         )}
 
         <ImportUrlModal

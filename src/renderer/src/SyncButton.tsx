@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { SyncStatus } from '../../shared/types'
 import { AftershockInstall } from './AftershockInstall'
+import { Modal } from './components/Modal'
 import { Icons } from './icons'
 
 export function SyncButton({
@@ -61,45 +62,41 @@ export function SyncButton({
         <Icons.Sync />
       </button>
       {choice && (
-        <div className="modal-back" onClick={() => setChoice(false)}>
-          <div className="modal" onClick={(event) => event.stopPropagation()}>
-            <h2>Aftershock</h2>
-            <p>Install Aftershock on your phone over wireless debugging, or skip this if it is already there.</p>
-            <div className="modal-actions">
-              <button className="ghost" onClick={() => void markInstalled()}>
-                It's already installed
-              </button>
-              <button
-                className="primary"
-                onClick={() => {
-                  setChoice(false)
-                  setWizard(true)
-                }}
-              >
-                Install
-              </button>
-            </div>
+        <Modal onClose={() => setChoice(false)}>
+          <h2>Aftershock</h2>
+          <p>Install Aftershock on your phone over wireless debugging, or skip this if it is already there.</p>
+          <div className="modal-actions">
+            <button className="ghost" onClick={() => void markInstalled()}>
+              It's already installed
+            </button>
+            <button
+              className="primary"
+              onClick={() => {
+                setChoice(false)
+                setWizard(true)
+              }}
+            >
+              Install
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
       {wizard && <AftershockInstall onClose={() => setWizard(false)} onInstalled={onInstalled} />}
       {installed && open && status && (
-        <div className="modal-back" onClick={() => !busy && setOpen(false)}>
-          <div className="modal" onClick={(event) => event.stopPropagation()}>
-            <h2>Sync to Aftershock</h2>
-            <p className="row-sub">{status.message}</p>
-            {status.phase === 'sending' && (
-              <div className="sync-bar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-                <span style={{ width: `${percent}%` }} />
-              </div>
-            )}
-            <div className="modal-actions">
-              <button className="primary" disabled={busy} onClick={() => setOpen(false)}>
-                {busy ? 'Syncing…' : 'Close'}
-              </button>
+        <Modal onClose={() => !busy && setOpen(false)}>
+          <h2>Sync to Aftershock</h2>
+          <p className="row-sub">{status.message}</p>
+          {status.phase === 'sending' && (
+            <div className="sync-bar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+              <span style={{ width: `${percent}%` }} />
             </div>
+          )}
+          <div className="modal-actions">
+            <button className="primary" disabled={busy} onClick={() => setOpen(false)}>
+              {busy ? 'Syncing…' : 'Close'}
+            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </>
   )

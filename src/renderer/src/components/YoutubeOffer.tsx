@@ -37,7 +37,7 @@ export function YoutubeOffer({
               {hit.duration > 0 ? ` · ${formatTime(hit.duration)}` : ''}
             </span>
           </div>
-          <button className="primary" disabled={downloading} onClick={() => onDownload(hit)}>
+          <button className="ghost" disabled={downloading} onClick={() => onDownload(hit)}>
             {downloading ? 'Downloading' : 'Download'}
           </button>
         </div>

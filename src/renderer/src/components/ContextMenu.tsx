@@ -30,7 +30,7 @@ export function ContextMenu({
   onClose: () => void
 }): JSX.Element {
   return (
-    <div className="menu" style={{ left: menu.x, top: menu.y }}>
+    <div className="menu glass glass-strong" style={{ left: menu.x, top: menu.y }}>
       <button
         onClick={() => {
           const track = tracks.find((item) => item.id === menu.trackId)

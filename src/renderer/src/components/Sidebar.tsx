@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Playlist } from '../../../shared/types'
 import { Icons } from '../icons'
 import type { View } from '../views/view'
+import { Modal } from './Modal'
 
 export function Sidebar({
   view,
@@ -15,7 +16,7 @@ export function Sidebar({
   onCreate: () => void
 }): JSX.Element {
   return (
-    <aside className="sidebar">
+    <aside className="sidebar glass">
       <div className="brand">
         <Icons.Logo />
         Shockwave
@@ -75,31 +76,29 @@ export function CreatePlaylistModal({
   const [newPlaylistName, setNewPlaylistName] = useState('')
   if (!open) return null
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal" onClick={(event) => event.stopPropagation()}>
-        <h2>Create playlist</h2>
-        <input
-          autoFocus
-          placeholder="My playlist"
-          value={newPlaylistName}
-          onChange={(event) => setNewPlaylistName(event.target.value)}
-        />
-        <div className="modal-actions">
-          <button className="ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="primary"
-            onClick={async () => {
-              await window.shockwave.createPlaylist(newPlaylistName || 'New playlist')
-              setNewPlaylistName('')
-              onClose()
-            }}
-          >
-            Create
-          </button>
-        </div>
+    <Modal onClose={onClose}>
+      <h2>Create playlist</h2>
+      <input
+        autoFocus
+        placeholder="My playlist"
+        value={newPlaylistName}
+        onChange={(event) => setNewPlaylistName(event.target.value)}
+      />
+      <div className="modal-actions">
+        <button className="ghost" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          className="primary"
+          onClick={async () => {
+            await window.shockwave.createPlaylist(newPlaylistName || 'New playlist')
+            setNewPlaylistName('')
+            onClose()
+          }}
+        >
+          Create
+        </button>
       </div>
-    </div>
+    </Modal>
   )
 }

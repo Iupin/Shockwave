@@ -20,7 +20,7 @@ export function ArtistView({
         <div className="cover-lg">
           {coverUrl(artistCover) ? <img src={coverUrl(artistCover)} alt="" /> : <Icons.Note />}
         </div>
-        <div>
+        <div className="hero-text">
           <div className="label">Artist</div>
           <h1>{artist}</h1>
           <p className="row-sub">

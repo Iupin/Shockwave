@@ -84,7 +84,7 @@ export const Icons = {
   RepeatOne: () => (
     <Svg overflow="visible">
       <path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z" />
-      <circle cx="20.5" cy="3.2" r="4.4" fill="#000" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="20.5" cy="3.2" r="4.4" style={{ fill: 'var(--panel-color)' }} stroke="currentColor" strokeWidth="1.3" />
       <text
         x="20.5"
         y="6.1"

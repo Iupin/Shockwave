@@ -1,31 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Track } from '../../../shared/types'
 import { coverUrl } from '../lib/format'
-import { extractPalette, NEUTRAL_PALETTE, panelColor, toCss, type Palette } from './palette'
+import { extractPalette, NEUTRAL_PALETTE, panelColor, toCss, type Palette, type Rgb } from './palette'
 import { pickStartupTrack, themeTrackFor } from './themeSource'
 
 const SAMPLE_SIZE = 32
 
 function applyPalette(palette: Palette): void {
   const { style } = document.documentElement
-  const tint = toCss(palette.tint)
-  const panel = toCss(panelColor(palette.tint))
-  const accent = toCss(palette.accent)
-  const accentText = toCss(palette.accentText)
-  const muted = toCss(palette.muted)
-
-  style.setProperty('--tint-rgb', tint)
-  style.setProperty('--panel-rgb', panel)
-  style.setProperty('--accent-rgb', accent)
-  style.setProperty('--accent-text-rgb', accentText)
-  style.setProperty('--text-rgb', toCss(palette.text))
-  style.setProperty('--muted-rgb', muted)
-
-  style.setProperty('--tint-color', `rgb(${tint})`)
-  style.setProperty('--panel-color', `rgb(${panel})`)
-  style.setProperty('--accent', `rgb(${accent})`)
-  style.setProperty('--accent-text', `rgb(${accentText})`)
-  style.setProperty('--theme-muted', `rgb(${muted})`)
+  const set = (name: string, color: Rgb): void => style.setProperty(name, `rgb(${toCss(color)})`)
+  set('--tint-color', palette.tint)
+  set('--panel-color', panelColor(palette.tint))
+  set('--accent', palette.accent)
+  set('--accent-text', palette.accentText)
+  set('--muted', palette.muted)
 }
 
 function loadPixels(url: string): Promise<Uint8ClampedArray> {

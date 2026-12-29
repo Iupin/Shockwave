@@ -25,7 +25,7 @@ export function AlbumView({
         <div className="cover-lg">
           {coverUrl(albumCover) ? <img src={coverUrl(albumCover)} alt="" /> : <Icons.Note />}
         </div>
-        <div>
+        <div className="hero-text">
           <div className="label">Album</div>
           <h1>{album}</h1>
           <p className="row-sub">

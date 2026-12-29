@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AftershockInstall } from '../AftershockInstall'
+import { Modal } from './Modal'
 
 export function SettingsModal({
   open,
@@ -20,52 +21,50 @@ export function SettingsModal({
   return (
     <>
       {open && (
-        <div className="modal-back" onClick={onClose}>
-          <div className="modal" onClick={(event) => event.stopPropagation()}>
-            <h2>Settings</h2>
-            <div className="setting-row">
-              <div>
-                <strong>Discord Rich Presence</strong>
-                <p className="row-sub">
-                  Show Shockwave on Discord, including the song you are playing and a duration bar.
-                </p>
-              </div>
-              <button
-                className={`toggle${enabled ? ' on' : ''}`}
-                role="switch"
-                aria-checked={enabled}
-                onClick={() => void onToggle(!enabled)}
-              >
-                <span className="toggle-knob" />
-              </button>
+        <Modal onClose={onClose}>
+          <h2>Settings</h2>
+          <div className="setting-row">
+            <div>
+              <strong>Discord Rich Presence</strong>
+              <p className="row-sub">
+                Show Shockwave on Discord, including the song you are playing and a duration bar.
+              </p>
             </div>
-            <div className="setting-row">
-              <div>
-                <strong>Reinstall Aftershock</strong>
-                <p className="row-sub">
-                  {canReinstall
-                    ? 'Install Aftershock on your phone again over wireless debugging.'
-                    : 'Available after Aftershock has been installed once.'}
-                </p>
-              </div>
-              <button
-                className="ghost"
-                disabled={!canReinstall}
-                onClick={() => {
-                  onClose()
-                  setReinstall(true)
-                }}
-              >
-                Reinstall
-              </button>
-            </div>
-            <div className="modal-actions">
-              <button className="primary" onClick={onClose}>
-                Done
-              </button>
-            </div>
+            <button
+              className={`toggle${enabled ? ' on' : ''}`}
+              role="switch"
+              aria-checked={enabled}
+              onClick={() => void onToggle(!enabled)}
+            >
+              <span className="toggle-knob" />
+            </button>
           </div>
-        </div>
+          <div className="setting-row">
+            <div>
+              <strong>Reinstall Aftershock</strong>
+              <p className="row-sub">
+                {canReinstall
+                  ? 'Install Aftershock on your phone again over wireless debugging.'
+                  : 'Available after Aftershock has been installed once.'}
+              </p>
+            </div>
+            <button
+              className="ghost"
+              disabled={!canReinstall}
+              onClick={() => {
+                onClose()
+                setReinstall(true)
+              }}
+            >
+              Reinstall
+            </button>
+          </div>
+          <div className="modal-actions">
+            <button className="primary" onClick={onClose}>
+              Done
+            </button>
+          </div>
+        </Modal>
       )}
       {reinstall && (
         <AftershockInstall

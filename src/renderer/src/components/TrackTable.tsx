@@ -38,11 +38,11 @@ export function TrackTable({
     <table className="track-table">
       <thead>
         <tr>
-          <th>#</th>
+          <th className="col-index">#</th>
           <th>Title</th>
-          <th>Album</th>
-          <th></th>
-          <th>Time</th>
+          <th className="col-album">Album</th>
+          <th className="col-actions"></th>
+          <th className="col-time">Time</th>
         </tr>
       </thead>
       <tbody>
@@ -64,8 +64,8 @@ export function TrackTable({
                 <div className="cover-sm">
                   {coverUrl(track) ? <img src={coverUrl(track)} alt="" /> : <Icons.Note />}
                 </div>
-                <div>
-                  <div className="row-title">{track.title}</div>
+                <div className="track-text">
+                  <div className="row-title" title={track.title}>{track.title}</div>
                   {isUnknownArtist(track.artist) ? (
                     <div className="row-sub">{track.artist}</div>
                   ) : (

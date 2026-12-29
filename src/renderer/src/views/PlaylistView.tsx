@@ -23,7 +23,7 @@ export function PlaylistView({
         <div className="cover-lg">
           {playlist.system === 'liked' ? <Icons.Heart filled /> : <Icons.Playlist />}
         </div>
-        <div>
+        <div className="hero-text">
           <div className="label">Playlist</div>
           <h1>{playlist.name}</h1>
           <p className="row-sub">{playlist.trackIds.length} songs</p>
