@@ -14,6 +14,62 @@ body,
   overflow: hidden;
 }
 
+#root {
+  isolation: isolate;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.backdrop-layer {
+  position: absolute;
+  inset: 0;
+  animation: backdrop-fade 600ms ease both;
+}
+
+.backdrop-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--panel-rgb) / 0.55);
+}
+
+.backdrop-image {
+  position: absolute;
+  inset: -60px;
+  background: linear-gradient(160deg, var(--tint-color), var(--panel-color)) center / cover;
+  filter: blur(60px) saturate(1.3);
+  transform: scale(1.25);
+  animation: backdrop-drift 60s ease-in-out infinite alternate;
+}
+
+@keyframes backdrop-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes backdrop-drift {
+  from {
+    transform: scale(1.25) translate(-2%, -2%);
+  }
+
+  to {
+    transform: scale(1.25) translate(2%, 2%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop-image {
+    animation: none;
+  }
+}
+
 button,
 input {
   font: inherit;

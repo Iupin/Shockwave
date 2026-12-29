@@ -1,3 +1,33 @@
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(122 167 255);
+}
+
+@property --accent-text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(11 13 18);
+}
+
+@property --tint-color {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(27 34 48);
+}
+
+@property --panel-color {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(12 14 20);
+}
+
+@property --theme-muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(184 188 198);
+}
+
 :root {
   --bg: #000;
   --panel: #121212;
@@ -48,4 +78,18 @@
   --green-55: rgba(30, 215, 96, 0.55);
   --logo-dim: #14532d;
   --black-28: rgba(0, 0, 0, 0.28);
+
+  --tint-rgb: 27 34 48;
+  --panel-rgb: 12 14 20;
+  --accent-rgb: 122 167 255;
+  --accent-text-rgb: 11 13 18;
+  --text-rgb: 255 255 255;
+  --muted-rgb: 184 188 198;
+
+  transition:
+    --accent 600ms,
+    --accent-text 600ms,
+    --tint-color 600ms,
+    --panel-color 600ms,
+    --theme-muted 600ms;
 }

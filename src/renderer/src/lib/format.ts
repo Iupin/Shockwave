@@ -8,7 +8,7 @@ export function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`
 }
 
-export function coverUrl(track?: Track): string | undefined {
+export function coverUrl(track?: Pick<Track, 'coverId'>): string | undefined {
   return track?.coverId ? `shockwave://cover/${track.coverId}` : undefined
 }
 

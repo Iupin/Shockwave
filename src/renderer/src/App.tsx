@@ -14,6 +14,8 @@ import { coverUrl, isUnknownAlbum, isUnknownArtist } from './lib/format'
 import { LyricsPanel } from './LyricsPanel'
 import { usePlayback } from './playback/usePlayback'
 import { useSearch } from './search/useSearch'
+import { Backdrop } from './theme/Backdrop'
+import { useTheme } from './theme/useTheme'
 import { AlbumView } from './views/AlbumView'
 import { ArtistView } from './views/ArtistView'
 import { HomeView } from './views/HomeView'
@@ -50,6 +52,7 @@ export default function App(): JSX.Element {
 
   const playback = usePlayback(state.settings, state.tracks)
   const { current, playList } = playback
+  const theme = useTheme(state.tracks, current)
 
   const openMenu = (event: MouseEvent, trackId: string): void => {
     event.preventDefault()
@@ -243,117 +246,120 @@ export default function App(): JSX.Element {
   }
 
   return (
-    <div className="app" onClick={() => setMenu(null)}>
-      <Changelog />
-      <div className="drag-region">SHOCKWAVE</div>
-      <div className="shell">
-        <Sidebar view={view} playlists={state.playlists} goTo={goTo} onCreate={() => setCreateOpen(true)} />
+    <>
+      <Backdrop coverId={theme.coverId} />
+      <div className="app" onClick={() => setMenu(null)}>
+        <Changelog />
+        <div className="drag-region">SHOCKWAVE</div>
+        <div className="shell">
+          <Sidebar view={view} playlists={state.playlists} goTo={goTo} onCreate={() => setCreateOpen(true)} />
 
-        <section className="main">
-          <TopBar
-            canGoBack={historyIndex > 0}
-            canGoForward={historyIndex < history.length - 1}
-            back={back}
-            forward={forward}
-            query={query}
-            setQuery={setQuery}
-            openSearch={openSearch}
-            onSearchEnter={onSearchEnter}
-            onImportUrl={() => setUrlOpen(true)}
-            onSettings={() => setSettingsOpen(true)}
-            appVersion={state.appVersion}
-            repositoryPath={state.repositoryPath}
-          />
+          <section className="main">
+            <TopBar
+              canGoBack={historyIndex > 0}
+              canGoForward={historyIndex < history.length - 1}
+              back={back}
+              forward={forward}
+              query={query}
+              setQuery={setQuery}
+              openSearch={openSearch}
+              onSearchEnter={onSearchEnter}
+              onImportUrl={() => setUrlOpen(true)}
+              onSettings={() => setSettingsOpen(true)}
+              appVersion={state.appVersion}
+              repositoryPath={state.repositoryPath}
+            />
 
-          <div className="content">
-            {view.kind === 'home' && (
-              <HomeView tracks={state.tracks} playlists={state.playlists} goTo={goTo} actions={actions} />
-            )}
+            <div className="content">
+              {view.kind === 'home' && (
+                <HomeView tracks={state.tracks} playlists={state.playlists} goTo={goTo} actions={actions} />
+              )}
 
-            {view.kind === 'search' && (
-              <SearchView
-                query={query}
-                searchTracks={searchTracks}
-                searchPlaylists={searchPlaylists}
-                youtubeState={youtubeState}
-                youtubeHits={youtubeHits}
-                downloadingYoutube={downloadingYoutube}
-                importProgress={importProgress}
-                onDownload={downloadYoutube}
-                goTo={goTo}
-                actions={actions}
-              />
-            )}
+              {view.kind === 'search' && (
+                <SearchView
+                  query={query}
+                  searchTracks={searchTracks}
+                  searchPlaylists={searchPlaylists}
+                  youtubeState={youtubeState}
+                  youtubeHits={youtubeHits}
+                  downloadingYoutube={downloadingYoutube}
+                  importProgress={importProgress}
+                  onDownload={downloadYoutube}
+                  goTo={goTo}
+                  actions={actions}
+                />
+              )}
 
-            {view.kind === 'library' && (
-              <>
-                <h2 className="section-title">Your Library</h2>
-                <TrackTable tracks={state.tracks} {...actions} />
-              </>
-            )}
+              {view.kind === 'library' && (
+                <>
+                  <h2 className="section-title">Your Library</h2>
+                  <TrackTable tracks={state.tracks} {...actions} />
+                </>
+              )}
 
-            {view.kind === 'playlist' && playlistView && (
-              <PlaylistView playlist={playlistView} tracks={state.tracks} goTo={goTo} actions={actions} />
-            )}
+              {view.kind === 'playlist' && playlistView && (
+                <PlaylistView playlist={playlistView} tracks={state.tracks} goTo={goTo} actions={actions} />
+              )}
 
-            {view.kind === 'album' && (
-              <AlbumView artist={view.artist} album={view.album} tracks={state.tracks} goTo={goTo} actions={actions} />
-            )}
+              {view.kind === 'album' && (
+                <AlbumView artist={view.artist} album={view.album} tracks={state.tracks} goTo={goTo} actions={actions} />
+              )}
 
-            {view.kind === 'artist' && <ArtistView artist={view.artist} tracks={state.tracks} actions={actions} />}
-          </div>
-        </section>
-      </div>
+              {view.kind === 'artist' && <ArtistView artist={view.artist} tracks={state.tracks} actions={actions} />}
+            </div>
+          </section>
+        </div>
 
-      <PlayerBar
-        playback={playback}
-        settings={state.settings}
-        updateSettings={updateSettings}
-        actions={actions}
-        lyricsOpen={lyricsOpen}
-        onToggleLyrics={() => setLyricsOpen((open) => !open)}
-        aftershockInstalled={state.aftershockInstalled}
-        aftershockPromptSeen={state.aftershockPromptSeen}
-        onInstalled={markInstalled}
-        onPromptSeen={() => setState((prev) => ({ ...prev, aftershockPromptSeen: true }))}
-      />
-
-      {dragging && <div className="drop-overlay">Drop audio into your repository</div>}
-
-      {lyricsOpen && current && (
-        <LyricsPanel track={current} cover={coverUrl(current)} elapsed={playback.elapsed} onClose={() => setLyricsOpen(false)} />
-      )}
-
-      <ImportUrlModal
-        open={urlOpen}
-        importProgress={importProgress}
-        onClose={() => setUrlOpen(false)}
-        onImported={() => setImportProgress(null)}
-      />
-
-      <CreatePlaylistModal open={createOpen} onClose={() => setCreateOpen(false)} />
-
-      {menu && (
-        <ContextMenu
-          menu={menu}
-          tracks={state.tracks}
-          playlists={state.playlists}
+        <PlayerBar
+          playback={playback}
+          settings={state.settings}
+          updateSettings={updateSettings}
           actions={actions}
-          onClose={() => setMenu(null)}
+          lyricsOpen={lyricsOpen}
+          onToggleLyrics={() => setLyricsOpen((open) => !open)}
+          aftershockInstalled={state.aftershockInstalled}
+          aftershockPromptSeen={state.aftershockPromptSeen}
+          onInstalled={markInstalled}
+          onPromptSeen={() => setState((prev) => ({ ...prev, aftershockPromptSeen: true }))}
         />
-      )}
 
-      {pendingEdit && <EditTrackModal key={pendingEdit.id} track={pendingEdit} onClose={() => setPendingEdit(null)} />}
+        {dragging && <div className="drop-overlay">Drop audio into your repository</div>}
 
-      {pendingDelete && (
-        <ConfirmDelete
-          track={pendingDelete}
-          removeFromQueue={playback.removeFromQueue}
-          onClose={() => setPendingDelete(null)}
+        {lyricsOpen && current && (
+          <LyricsPanel track={current} cover={coverUrl(current)} elapsed={playback.elapsed} onClose={() => setLyricsOpen(false)} />
+        )}
+
+        <ImportUrlModal
+          open={urlOpen}
+          importProgress={importProgress}
+          onClose={() => setUrlOpen(false)}
+          onImported={() => setImportProgress(null)}
         />
-      )}
 
-      {settingsModal}
-    </div>
+        <CreatePlaylistModal open={createOpen} onClose={() => setCreateOpen(false)} />
+
+        {menu && (
+          <ContextMenu
+            menu={menu}
+            tracks={state.tracks}
+            playlists={state.playlists}
+            actions={actions}
+            onClose={() => setMenu(null)}
+          />
+        )}
+
+        {pendingEdit && <EditTrackModal key={pendingEdit.id} track={pendingEdit} onClose={() => setPendingEdit(null)} />}
+
+        {pendingDelete && (
+          <ConfirmDelete
+            track={pendingDelete}
+            removeFromQueue={playback.removeFromQueue}
+            onClose={() => setPendingDelete(null)}
+          />
+        )}
+
+        {settingsModal}
+      </div>
+    </>
   )
 }
