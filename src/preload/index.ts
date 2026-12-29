@@ -10,6 +10,7 @@ import type {
   ImportResult,
   SearchResults,
   PresencePayload,
+  LoudnessProgress,
   Lyrics,
   SyncStatus,
   TrackEdit,
@@ -46,6 +47,15 @@ const api = {
   setDiscordEnabled: (enabled: boolean) => ipcRenderer.invoke('set-discord-enabled', enabled),
   syncAftershock: (): Promise<SyncStatus> => ipcRenderer.invoke('sync-aftershock'),
   getLyrics: (trackId: string, force = false): Promise<Lyrics> => ipcRenderer.invoke('get-lyrics', trackId, force),
+  getLoudnessProgress: (): Promise<LoudnessProgress> => ipcRenderer.invoke('get-loudness-progress'),
+  prioritiseLoudness: (ids: string[]): Promise<void> => ipcRenderer.invoke('prioritise-loudness', ids),
+  onLoudnessProgress: (callback: (progress: LoudnessProgress) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: LoudnessProgress): void => callback(progress)
+    ipcRenderer.on('loudness-progress', listener)
+    return () => {
+      ipcRenderer.removeListener('loudness-progress', listener)
+    }
+  },
   markAftershockInstalled: (): Promise<void> => ipcRenderer.invoke('mark-aftershock-installed'),
   markAftershockPromptSeen: (): Promise<void> => ipcRenderer.invoke('mark-aftershock-prompt-seen'),
   pairAftershock: (input: AftershockPairRequest): Promise<AftershockCommandResult> =>

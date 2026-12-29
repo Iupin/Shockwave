@@ -6,6 +6,7 @@ import {
   AftershockPairRequest,
   AppSettings,
   AppState,
+  LoudnessProgress,
   PresencePayload,
   SearchResults,
   TrackEdit
@@ -14,7 +15,10 @@ import { dismissChangelog, pendingChangelog, rememberCurrentVersion } from './ch
 import { readUserConfig, writeUserConfig } from './config'
 import { setDiscordEnabled, setPresence, startDiscord, stopDiscord } from './discord'
 import { importFromUrl, importLocalFiles, searchYoutube } from './importer'
-import { deleteTrack, editTrack, findTrack, loadLibrary, resolveTrackPath, scanLibrary } from './library'
+import { ffmpegBinary, ffmpegDir } from './ffmpeg'
+import { applyLoudness, deleteTrack, editTrack, findTrack, loadLibrary, resolveTrackPath, scanLibrary } from './library'
+import { measureFile } from './loudness'
+import { createLoudnessQueue, type LoudnessQueue } from './loudness-queue'
 import { lyricsFor } from './lyrics'
 import {
   addToPlaylist,
@@ -52,6 +56,11 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null
 let layout: RepositoryLayout | null = null
+let loudnessQueue: LoudnessQueue | null = null
+let loudnessRoot: string | null = null
+let loudnessProgress: LoudnessProgress = { done: 0, total: 0, running: false, available: true }
+let loudnessPauses = 0
+let quitting = false
 
 function send(channel: string, payload?: unknown): void {
   mainWindow?.webContents.send(channel, payload)
@@ -64,10 +73,77 @@ function requireLayout(): RepositoryLayout {
   return layout
 }
 
+function setLoudnessProgress(progress: LoudnessProgress): void {
+  loudnessProgress = progress
+  send('loudness-progress', progress)
+}
+
+function openLoudnessQueue(current: RepositoryLayout): LoudnessQueue {
+  const queue = createLoudnessQueue({
+    listTracks: () => loadLibrary(current),
+    pathFor: (track) => {
+      const file = resolveTrackPath(current, track)
+      return existsSync(file) ? file : null
+    },
+    measure: (file, signal) => measureFile(ffmpegBinary(), file, signal),
+    applyResults: (results) => {
+      applyLoudness(current, results)
+      if (!quitting) void refreshRenderer()
+    },
+    onProgress: (progress) => {
+      if (loudnessQueue === queue) setLoudnessProgress(progress)
+    }
+  })
+  return queue
+}
+
+function updateLoudnessQueue(): void {
+  if (quitting) return
+  const root = layout?.root ?? null
+  if (loudnessRoot === root) {
+    loudnessQueue?.refresh()
+    return
+  }
+  const previous = loudnessQueue
+  loudnessQueue = null
+  loudnessRoot = root
+  void previous?.stop()
+  const available = ffmpegDir() !== null
+  setLoudnessProgress({ done: 0, total: 0, running: false, available })
+  if (!layout || !available) return
+  loudnessQueue = openLoudnessQueue(layout)
+  if (loudnessPauses === 0) loudnessQueue.start()
+}
+
+// Windows cannot delete or replace a file while ffmpeg is reading it, so
+// measuring stops around anything that does.
+async function withLoudnessPaused<T>(work: () => Promise<T>): Promise<T> {
+  loudnessPauses += 1
+  try {
+    await loudnessQueue?.stop()
+    return await work()
+  } finally {
+    loudnessPauses -= 1
+    if (loudnessPauses === 0 && !quitting) loudnessQueue?.start()
+  }
+}
+
+function unmeasuredIds(current: RepositoryLayout): string[] {
+  return loadLibrary(current)
+    .filter((track) => !track.loudness)
+    .map((track) => track.id)
+}
+
+function prioritiseImported(current: RepositoryLayout, before: string[]): void {
+  const known = new Set(before)
+  loudnessQueue?.prioritise(unmeasuredIds(current).filter((id) => !known.has(id)))
+}
+
 async function buildState(): Promise<AppState> {
   const config = readUserConfig()
   if (!config.repositoryPath || !existsSync(config.repositoryPath)) {
     layout = null
+    updateLoudnessQueue()
     return {
       repositoryPath: null,
       tracks: [],
@@ -90,6 +166,7 @@ async function buildState(): Promise<AppState> {
       tracks = []
     }
   }
+  updateLoudnessQueue()
   return {
     repositoryPath: layout.root,
     tracks,
@@ -267,8 +344,14 @@ app.whenReady().then(async () => {
   })
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   stopDiscord()
+  if (quitting) return
+  quitting = true
+  if (!loudnessQueue) return
+  event.preventDefault()
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, 3000))
+  void Promise.race([loudnessQueue.stop(), timeout]).finally(() => app.quit())
 })
 
 app.on('window-all-closed', () => {
@@ -316,7 +399,9 @@ ipcMain.handle('search', async (_event, query: string): Promise<SearchResults> =
 
 ipcMain.handle('import-files', async (_event, paths: string[]) => {
   const current = requireLayout()
+  const before = unmeasuredIds(current)
   const result = await importLocalFiles(current, paths)
+  prioritiseImported(current, before)
   await refreshRenderer()
   return result
 })
@@ -326,8 +411,12 @@ ipcMain.handle('search-youtube', (_event, query: string) => searchYoutube(query)
 ipcMain.handle('import-url', async (_event, url: string) => {
   const current = requireLayout()
   try {
-    await importFromUrl(current, url, (progress) => send('import-progress', progress))
-    await refreshRenderer()
+    await withLoudnessPaused(async () => {
+      const before = unmeasuredIds(current)
+      await importFromUrl(current, url, (progress) => send('import-progress', progress))
+      prioritiseImported(current, before)
+      await refreshRenderer()
+    })
   } catch (error) {
     send('import-progress', {
       stage: 'error',
@@ -364,12 +453,14 @@ ipcMain.handle('delete-playlist', async (_event, playlistId: string) => {
 })
 
 ipcMain.handle('delete-track', async (_event, trackId: string) => {
-  await deleteTrack(requireLayout(), trackId)
+  const current = requireLayout()
+  await withLoudnessPaused(() => deleteTrack(current, trackId))
   await refreshRenderer()
 })
 
 ipcMain.handle('edit-track', async (_event, trackId: string, edit: TrackEdit) => {
-  await editTrack(requireLayout(), trackId, edit)
+  const current = requireLayout()
+  await withLoudnessPaused(() => editTrack(current, trackId, edit))
   await refreshRenderer()
 })
 
@@ -391,6 +482,8 @@ ipcMain.handle('get-lyrics', (_event, trackId: string, force = false) => {
   if (!track) throw new Error('That song is no longer in the library')
   return lyricsFor(layout, track, force === true)
 })
+ipcMain.handle('get-loudness-progress', () => loudnessProgress)
+ipcMain.handle('prioritise-loudness', (_event, ids: string[]) => loudnessQueue?.prioritise(ids))
 ipcMain.handle('mark-aftershock-prompt-seen', async () => {
   writeUserConfig({ aftershockPromptSeen: true })
   await refreshRenderer()

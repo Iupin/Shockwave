@@ -6,6 +6,7 @@ import { extname, isAbsolute, join, relative } from 'path'
 import { parseFile } from 'music-metadata'
 import { AUDIO_EXTENSIONS, Track, TrackEdit } from '../shared/types'
 import { ffmpegBinary } from './ffmpeg'
+import { mergeLoudness, type LoudnessResult } from './loudness-queue'
 import { deleteLyrics, pruneLyrics } from './lyrics'
 import { removeTrackFromAllPlaylists } from './playlists'
 import { RepositoryLayout, readJson, writeJson } from './repository'
@@ -45,6 +46,19 @@ export function saveLibrary(layout: RepositoryLayout, tracks: Track[]): void {
   writeJson(layout.libraryFile, { tracks })
 }
 
+export function applyLoudness(layout: RepositoryLayout, results: LoudnessResult[]): Track[] {
+  const tracks = loadLibrary(layout)
+  const next = mergeLoudness(tracks, results)
+  if (next !== tracks) saveLibrary(layout, next)
+  return next
+}
+
+function savedLoudness(layout: RepositoryLayout): LoudnessResult[] {
+  return loadLibrary(layout).flatMap(({ id, size, mtimeMs, loudness }) =>
+    loudness ? [{ id, size, mtimeMs, loudness }] : []
+  )
+}
+
 export async function scanLibrary(layout: RepositoryLayout): Promise<Track[]> {
   let existing: Track[] = []
   try {
@@ -59,7 +73,7 @@ export async function scanLibrary(layout: RepositoryLayout): Promise<Track[]> {
   } catch {
     return existing
   }
-  const next: Track[] = []
+  let next: Track[] = []
 
   for (const file of files) {
     let relPath = ''
@@ -79,6 +93,8 @@ export async function scanLibrary(layout: RepositoryLayout): Promise<Track[]> {
   }
 
   try {
+    // Reading tags is asynchronous, so measurements may have been saved since the scan began.
+    next = mergeLoudness(next, savedLoudness(layout))
     saveLibrary(layout, next)
     pruneLyrics(layout, new Set(next.map((track) => track.id)))
   } catch {
