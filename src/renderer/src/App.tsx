@@ -432,7 +432,7 @@ export default function App(): JSX.Element {
         />
       )}
 
-      {pendingEdit && <EditTrackModal track={pendingEdit} onClose={() => setPendingEdit(null)} />}
+      {pendingEdit && <EditTrackModal key={pendingEdit.id} track={pendingEdit} onClose={() => setPendingEdit(null)} />}
 
       {pendingDelete && (
         <ConfirmDelete
