@@ -12,6 +12,8 @@ export const AUDIO_EXTENSIONS = [
 
 export type RepeatMode = 'off' | 'all' | 'one'
 
+export type TrackLoudness = { lufs: number; peak: number } | { failed: true }
+
 export interface Track {
   id: string
   relPath: string
@@ -25,6 +27,14 @@ export interface Track {
   addedAt: string
   size: number
   mtimeMs: number
+  loudness?: TrackLoudness
+}
+
+export interface LoudnessProgress {
+  done: number
+  total: number
+  running: boolean
+  available: boolean
 }
 
 export interface LyricLine {
