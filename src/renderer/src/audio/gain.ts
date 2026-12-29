@@ -6,7 +6,7 @@ export const MIN_GAIN_DB = -18
 export const MAX_GAIN_DB = 12
 
 export function correctionDb(loudness: TrackLoudness | undefined): number {
-  if (!loudness || 'failed' in loudness) return 0
+  if (typeof loudness !== 'object' || loudness === null || 'failed' in loudness) return 0
   const { lufs, peak } = loudness
   if (!Number.isFinite(lufs) || !Number.isFinite(peak)) return 0
   const wanted = Math.min(TARGET_LUFS - lufs, PEAK_CEILING_DB - peak)

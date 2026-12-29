@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppSettings, Track } from '../../../shared/types'
+import { createAudioChain, type AudioChain } from '../audio/chain'
+import type { EqState } from '../audio/eq'
+import { gainForStart } from '../audio/gain'
 import { trackUrl } from '../lib/format'
 import { createClock, type Clock } from './clock'
 
@@ -18,15 +21,27 @@ export interface Playback {
   beginSeek(): void
   endSeek(): void
   removeFromQueue(trackId: string): void
+  audioAvailable: boolean
+  frequencyResponse(frequencies: Float32Array): Float32Array
 }
 
-export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
+const PRIORITISED_AHEAD = 5
+
+export function usePlayback(
+  settings: AppSettings,
+  tracks: Track[],
+  { eq, normalise }: { eq: EqState; normalise: boolean }
+): Playback {
   const [queue, setQueue] = useState<Track[]>([])
   const [queueIndex, setQueueIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [clock] = useState(createClock)
   const [duration, setDuration] = useState(0)
+  const [chain, setChain] = useState<AudioChain | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  const chainRef = useRef<AudioChain | null>(null)
+  const tracksRef = useRef(tracks)
+  const normaliseRef = useRef(normalise)
   const queueRef = useRef<Track[]>([])
   const queueIndexRef = useRef(0)
   const settingsRef = useRef(settings)
@@ -44,6 +59,22 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
   queueIndexRef.current = queueIndex
   settingsRef.current = settings
   playingRef.current = playing
+  tracksRef.current = tracks
+  normaliseRef.current = normalise
+
+  const applyTrackGain = useCallback((track: Track | undefined): void => {
+    const latest = tracksRef.current.find((item) => item.id === track?.id) ?? track
+    chainRef.current?.setTrackGain(gainForStart(normaliseRef.current, latest?.loudness))
+  }, [])
+
+  const startTrack = useCallback((audio: HTMLAudioElement, track: Track): void => {
+    audio.src = trackUrl(track)
+    applyTrackGain(track)
+    clock.set(0)
+    setDuration(track.duration || 0)
+    chainRef.current?.resume()
+    void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+  }, [])
 
   useEffect(() => {
     setQueue((prev) => {
@@ -57,13 +88,19 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
   useEffect(() => {
     const audio = new Audio()
     audio.preload = 'auto'
+    audio.crossOrigin = 'anonymous'
     audioRef.current = audio
+    const chain = createAudioChain(audio)
+    chainRef.current = chain
+    setChain(chain)
     const onEnded = (): void => {
       const list = queueRef.current
       const index = queueIndexRef.current
       const settings = settingsRef.current
       if (settings.repeat === 'one') {
         audio.currentTime = 0
+        applyTrackGain(list[index])
+        chain.resume()
         void audio.play()
         setPlaying(true)
         return
@@ -83,10 +120,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
       }
       queueIndexRef.current = nextIndex
       setQueueIndex(nextIndex)
-      audio.src = trackUrl(next)
-      clock.set(0)
-      setDuration(next.duration || 0)
-      void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+      startTrack(audio, next)
     }
     const syncDuration = (): void => {
       if (Number.isFinite(audio.duration) && audio.duration > 0) {
@@ -103,8 +137,27 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
       audio.removeEventListener('ended', onEnded)
       audio.pause()
       audio.src = ''
+      chain.dispose()
     }
   }, [])
+
+  useEffect(() => {
+    chainRef.current?.setEq(eq)
+  }, [eq])
+
+  useEffect(() => {
+    applyTrackGain(queueRef.current[queueIndexRef.current])
+  }, [normalise])
+
+  const unmeasured = queue
+    .slice(queueIndex, queueIndex + 1 + PRIORITISED_AHEAD)
+    .filter((track) => !track.loudness)
+    .map((track) => track.id)
+    .join(',')
+
+  useEffect(() => {
+    if (unmeasured) void window.shockwave.prioritiseLoudness(unmeasured.split(',')).catch(() => {})
+  }, [unmeasured])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -148,10 +201,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
     queueIndexRef.current = index
     setQueue(tracks)
     setQueueIndex(index)
-    audio.src = trackUrl(tracks[index])
-    clock.set(0)
-    setDuration(tracks[index].duration || 0)
-    void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+    startTrack(audio, tracks[index])
   }, [])
 
   const toggle = (): void => {
@@ -165,6 +215,9 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
       audio.pause()
       setPlaying(false)
     } else {
+      // Playing a finished song starts it again from the beginning.
+      if (audio.ended) applyTrackGain(current)
+      chainRef.current?.resume()
       void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
     }
   }
@@ -219,10 +272,7 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
     if (!next) return
     queueIndexRef.current = nextIndex
     setQueueIndex(nextIndex)
-    audio.src = trackUrl(next)
-    clock.set(0)
-    setDuration(next.duration || 0)
-    void audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+    startTrack(audio, next)
   }
 
   const beginSeek = (): void => {
@@ -242,6 +292,12 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
     }
   }
 
+  const frequencyResponse = useCallback(
+    (frequencies: Float32Array): Float32Array =>
+      chain?.frequencyResponse(frequencies) ?? new Float32Array(frequencies.length),
+    [chain]
+  )
+
   return {
     current,
     queue,
@@ -256,6 +312,8 @@ export function usePlayback(settings: AppSettings, tracks: Track[]): Playback {
     seek,
     beginSeek,
     endSeek,
-    removeFromQueue
+    removeFromQueue,
+    audioAvailable: chain?.available ?? false,
+    frequencyResponse
   }
 }

@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import type { TrackLoudness } from '../src/shared/types'
 import { correctionDb, dbToLinear, gainForStart } from '../src/renderer/src/audio/gain'
 
 test('correctionDb moves a song to the target loudness', () => {
@@ -23,6 +24,12 @@ test('correctionDb leaves unmeasured and unusable songs alone', () => {
   assert.equal(correctionDb({ lufs: NaN, peak: 0 }), 0)
   assert.equal(correctionDb({ lufs: -20, peak: NaN }), 0)
   assert.equal(correctionDb({ lufs: -Infinity, peak: -Infinity }), 0)
+})
+
+test('correctionDb ignores a loudness value that is not an object', () => {
+  for (const value of ['loud', 5, true, null, []]) {
+    assert.equal(correctionDb(value as unknown as TrackLoudness), 0)
+  }
 })
 
 test('dbToLinear converts decibels to amplitude', () => {

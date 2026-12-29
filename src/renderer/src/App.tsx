@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AppState, ImportProgress, Track } from '../../shared/types'
 import { mergeLoudnessUpdates } from './audio/loudnessUpdates'
+import { useAudioPrefs } from './audio/useAudioPrefs'
 import { Changelog } from './Changelog'
 import { ConfirmDelete } from './components/ConfirmDelete'
 import { ContextMenu, menuAt, type MenuTarget } from './components/ContextMenu'
@@ -56,7 +57,8 @@ export default function App(): JSX.Element {
   const [lyricsOpen, setLyricsOpen] = useState(false)
   const [pendingEdit, setPendingEdit] = useState<Track | null>(null)
 
-  const playback = usePlayback(state.settings, state.tracks)
+  const audioPrefs = useAudioPrefs()
+  const playback = usePlayback(state.settings, state.tracks, audioPrefs)
   const { current, playList } = playback
   const theme = useTheme(state.tracks, current)
 
