@@ -9,7 +9,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.tests.json",
     "test": "node scripts/test-sync-reader.mjs && node scripts/run-tests.mjs",
     "dist": "npm run build && node scripts/stage-aftershock.mjs && node scripts/stage-adb.mjs && node scripts/stage-ffmpeg.mjs && electron-builder --publish never",
     "dist:win": "npm run build && node scripts/stage-aftershock.mjs && node scripts/stage-adb.mjs && node scripts/stage-ffmpeg.mjs && electron-builder --win nsis --publish never",
