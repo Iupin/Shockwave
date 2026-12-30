@@ -1,7 +1,11 @@
 import { closeSync, fsyncSync, openSync, renameSync, rmSync, writeFileSync } from 'fs'
 
-export interface AtomicWriteSteps {
-  flush?(fd: number): void
+export interface WriteOptions {
+  flush?: boolean
+}
+
+export interface AtomicWriteOptions extends WriteOptions {
+  sync?(fd: number): void
   rename?(from: string, to: string): void
 }
 
@@ -27,15 +31,15 @@ function replaceFile(from: string, to: string, rename: (from: string, to: string
   }
 }
 
-export function writeFileAtomic(file: string, content: string, steps: AtomicWriteSteps = {}): void {
-  const { flush = fsyncSync, rename = renameSync } = steps
+export function writeFileAtomic(file: string, content: string, options: AtomicWriteOptions = {}): void {
+  const { flush = true, sync = fsyncSync, rename = renameSync } = options
   const temporary = `${file}.tmp`
   let replaced = false
   try {
     const fd = openSync(temporary, 'w')
     try {
       writeFileSync(fd, content, 'utf8')
-      flush(fd)
+      if (flush) sync(fd)
     } finally {
       closeSync(fd)
     }

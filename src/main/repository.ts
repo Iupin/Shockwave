@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { AppSettings, DEFAULT_SETTINGS, Playlist, Track } from '../shared/types'
-import { writeFileAtomic } from './atomic-write'
+import { writeFileAtomic, type WriteOptions } from './atomic-write'
+
+// The volume slider saves on every step, too often to wait for the disk each time.
+const SETTINGS_WRITE: WriteOptions = { flush: false }
 
 export interface RepositoryLayout {
   root: string
@@ -36,7 +39,7 @@ export function ensureRepository(root: string): RepositoryLayout {
     writeJson(layout.libraryFile, { tracks: [] as Track[] })
   }
   if (!existsSync(layout.settingsFile)) {
-    writeJson(layout.settingsFile, DEFAULT_SETTINGS)
+    writeJson(layout.settingsFile, DEFAULT_SETTINGS, SETTINGS_WRITE)
   }
   const likedPath = join(layout.playlists, 'liked.json')
   if (!existsSync(likedPath)) {
@@ -52,8 +55,8 @@ export function ensureRepository(root: string): RepositoryLayout {
   return layout
 }
 
-export function writeJson(file: string, value: unknown): void {
-  writeFileAtomic(file, JSON.stringify(value, null, 2))
+export function writeJson(file: string, value: unknown, options?: WriteOptions): void {
+  writeFileAtomic(file, JSON.stringify(value, null, 2), options)
 }
 
 export function readJson<T>(file: string, fallback: T): T {
@@ -77,5 +80,5 @@ export function loadSettings(layout: RepositoryLayout): AppSettings {
 }
 
 export function saveSettings(layout: RepositoryLayout, settings: AppSettings): void {
-  writeJson(layout.settingsFile, settings)
+  writeJson(layout.settingsFile, settings, SETTINGS_WRITE)
 }

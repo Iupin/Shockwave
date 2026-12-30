@@ -37,7 +37,7 @@ test('the target is untouched until the complete temporary file is flushed', (t)
   writeFileSync(file, 'old')
   const steps: string[] = []
   writeFileAtomic(file, 'new', {
-    flush: () => {
+    sync: () => {
       steps.push('flush')
       assert.equal(readFileSync(file, 'utf8'), 'old')
       assert.equal(readFileSync(`${file}.tmp`, 'utf8'), 'new')
@@ -51,13 +51,34 @@ test('the target is untouched until the complete temporary file is flushed', (t)
   assert.equal(readFileSync(file, 'utf8'), 'new')
 })
 
+test('skips the disk flush when asked to and still replaces the file atomically', (t) => {
+  const { dir, file } = scratch(t)
+  writeFileSync(file, 'old')
+  let syncs = 0
+  let renames = 0
+  const sync = (): void => {
+    syncs += 1
+  }
+  const rename = (from: string, to: string): void => {
+    renames += 1
+    assert.equal(readFileSync(to, 'utf8'), 'old')
+    assert.equal(readFileSync(from, 'utf8'), 'new')
+    renameSync(from, to)
+  }
+  writeFileAtomic(file, 'new', { flush: false, sync, rename })
+  assert.equal(syncs, 0)
+  assert.equal(renames, 1)
+  assert.equal(readFileSync(file, 'utf8'), 'new')
+  assert.deepEqual(readdirSync(dir), ['library.json'])
+})
+
 test('keeps the original when writing the temporary file fails', (t) => {
   const { dir, file } = scratch(t)
   writeFileSync(file, 'old')
-  const flush = (): void => {
+  const sync = (): void => {
     throw failure('ENOSPC')
   }
-  assert.throws(() => writeFileAtomic(file, 'new', { flush }), { code: 'ENOSPC' })
+  assert.throws(() => writeFileAtomic(file, 'new', { sync }), { code: 'ENOSPC' })
   assert.equal(readFileSync(file, 'utf8'), 'old')
   assert.deepEqual(readdirSync(dir), ['library.json'])
 })
