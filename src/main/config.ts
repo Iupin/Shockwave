@@ -1,6 +1,7 @@
 import { app } from 'electron'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync } from 'fs'
 import { join } from 'path'
+import { writeJson } from './repository'
 
 export interface UserConfig {
   repositoryPath: string | null
@@ -47,5 +48,5 @@ export function writeUserConfig(patch: Partial<UserConfig>): void {
     mkdirSync(dir, { recursive: true })
   }
   const config = { ...readUserConfig(), ...patch }
-  writeFileSync(configPath(), JSON.stringify(config, null, 2), 'utf8')
+  writeJson(configPath(), config)
 }

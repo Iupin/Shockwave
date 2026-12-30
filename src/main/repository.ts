@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { AppSettings, DEFAULT_SETTINGS, Playlist, Track } from '../shared/types'
+import { writeFileAtomic } from './atomic-write'
 
 export interface RepositoryLayout {
   root: string
@@ -52,7 +53,7 @@ export function ensureRepository(root: string): RepositoryLayout {
 }
 
 export function writeJson(file: string, value: unknown): void {
-  writeFileSync(file, JSON.stringify(value, null, 2), 'utf8')
+  writeFileAtomic(file, JSON.stringify(value, null, 2))
 }
 
 export function readJson<T>(file: string, fallback: T): T {
