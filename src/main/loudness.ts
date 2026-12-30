@@ -4,6 +4,9 @@ import type { TrackLoudness } from '../shared/types'
 
 const OUTPUT_TAIL = 16384
 const SILENCE_LUFS = -70
+// dualmono: mono songs play at full level on both sides, not on one speaker.
+// framelog: without it ebur128 logs ten lines per second of audio.
+const FILTER = 'ebur128=peak=true:dualmono=true:framelog=quiet'
 // Windows reports a process killed from outside as a plain exit code: 1 from
 // taskkill, -1 from Stop-Process. ffmpeg's own failures use other codes.
 const TERMINATED_CODES = [1, 4294967295]
@@ -32,7 +35,7 @@ export function measureFile(ffmpeg: string, file: string, signal?: AbortSignal):
     }
     const child = spawn(
       ffmpeg,
-      ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'ebur128=peak=true', '-f', 'null', '-'],
+      ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', FILTER, '-f', 'null', '-'],
       { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] }
     )
     if (child.pid !== undefined) {
@@ -46,7 +49,7 @@ export function measureFile(ffmpeg: string, file: string, signal?: AbortSignal):
       child.kill()
     }
     signal?.addEventListener('abort', abort, { once: true })
-    // ebur128 logs ten lines per second of audio; only the summary at the end matters.
+    // Only the summary at the end matters, and a damaged file can log many errors before it.
     let output = ''
     child.stderr.setEncoding('utf8')
     child.stderr.on('data', (chunk: string) => {
