@@ -5,7 +5,7 @@ import { LogoMark } from './LogoMark'
 
 const idleStatus: UpdateStatus = {
   phase: 'idle',
-  currentVersion: '1.6.26'
+  currentVersion: '1.7.0'
 }
 
 function fillFor(status: UpdateStatus): number {

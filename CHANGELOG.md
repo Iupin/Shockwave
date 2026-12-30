@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.7.0
+
+Shockwave has a new look that takes its colours from your album art, new ways to browse and sort your music, an equaliser, and songs that play at the same loudness.
+
+### Added
+
+- The colours and the background come from album art. Shockwave starts with a cover from your library, then follows the song you are playing.
+- Albums and Artists have their own sections in the sidebar, next to Home and Songs.
+- Songs, playlists, albums and artists can be sorted from a menu, in either direction. Songs sort by title, artist, album, date added, duration or year, and clicking a column heading works too.
+- The Songs section can show a single genre.
+- Your sorting and genre choices are remembered.
+- Settings has an equaliser. Drag the ten points on the curve to shape the sound, pick a preset, reset it, or switch it off.
+- Every song plays at about the same loudness, so you do not have to reach for the volume between songs. You can turn this off with Normalise volume in Settings.
+
+### Changed
+
+- The sidebar, top bar, player and menus are see-through glass panels over a soft, blurred cover.
+- Your Library in the sidebar is now called Songs, and Search has left the sidebar because the search box is always at the top.
+- Home also shows recently added albums.
+- The first time this version starts, it analyses the loudness of the songs you already have. This happens in the background with a progress indicator at the top, and you can play music meanwhile. A song plays at its original loudness until it has been analysed, and new songs are analysed as you add them.
+- Your music files are not changed. Aftershock still plays songs at their original loudness for now.
+
+### Installer
+
+- `Shockwave-Setup-1.7.0.exe`
+- `Shockwave-Setup-1.7.0.exe.blockmap`
+- `latest.yml`
+
 ## 1.6.26
 
 Syncing to Aftershock starts after you accept on the phone, instead of waiting forever.

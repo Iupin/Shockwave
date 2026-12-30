@@ -33,7 +33,7 @@ const emptyState: AppState = {
   tracks: [],
   playlists: [],
   settings: { volume: 0.8, repeat: 'off', shuffle: false },
-  appVersion: '1.6.26',
+  appVersion: '1.7.0',
   discordRichPresence: true,
   aftershockInstalled: false,
   aftershockPromptSeen: false

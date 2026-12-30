@@ -77,7 +77,7 @@ const JUNK =
 
 const MB_HEADERS = {
   Accept: 'application/json',
-  'User-Agent': 'Shockwave/1.6.26 (https://github.com/Iupin/Shockwave)'
+  'User-Agent': 'Shockwave/1.7.0 (https://github.com/Iupin/Shockwave)'
 }
 
 function normalize(value: string): string {
